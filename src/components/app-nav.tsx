@@ -2,50 +2,37 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Home,
-  LogOut,
-  ReceiptText,
-  Send,
-  ShieldCheck,
-  Ticket,
-  type LucideIcon,
-} from "lucide-react";
+
+import { DesignIcon, type DesignIconName } from "@/components/design-icon";
 
 type NavItem = {
   label: string;
-  icon: LucideIcon;
+  icon: DesignIconName;
   href: string;
-  form?: boolean;
 };
 
-const USER_ITEMS: NavItem[] = [
-  { label: "Home", icon: Home, href: "/" },
-  { label: "Activity", icon: ReceiptText, href: "/#history" },
-  { label: "Send", icon: Send, href: "/?action=send" },
-  { label: "Sign out", icon: LogOut, href: "/api/auth/logout", form: true },
+const ITEMS: NavItem[] = [
+  { label: "Home", icon: "home", href: "/" },
+  { label: "Activity", icon: "activity", href: "/activity" },
+  { label: "Card", icon: "card", href: "/card" },
+  { label: "Settings", icon: "settings", href: "/settings" },
 ];
 
-const ADMIN_ITEMS: NavItem[] = [
-  { label: "Home", icon: Home, href: "/" },
-  { label: "Activity", icon: ReceiptText, href: "/#history" },
-  { label: "Admin", icon: ShieldCheck, href: "/admin" },
-  { label: "Invites", icon: Ticket, href: "/admin/invites" },
-];
-
-export function AppNav({ isAdmin }: { isAdmin: boolean }) {
+export function AppNav() {
   const pathname = usePathname();
-  const items = isAdmin ? ADMIN_ITEMS : USER_ITEMS;
 
   function isActive(item: NavItem) {
-    if (pathname === "/admin/invites") {
-      return item.href === "/admin/invites";
+    if (item.href === "/") {
+      return pathname === "/";
     }
-    if (pathname === "/admin") {
-      return item.href === "/admin";
+    if (item.href === "/activity") {
+      return pathname.startsWith("/activity");
     }
-    if (pathname === "/") {
-      return item.href === "/";
+    if (item.href === "/card") {
+      return pathname.startsWith("/card");
+    }
+    if (item.href === "/settings") {
+      return pathname.startsWith("/settings") || pathname.startsWith("/admin");
     }
     return false;
   }
@@ -53,31 +40,29 @@ export function AppNav({ isAdmin }: { isAdmin: boolean }) {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-md border-t border-border-subtle bg-white/95 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-18px_40px_-30px_rgba(23,23,43,0.55)] backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-md bg-white px-4 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-14px_36px_-26px_rgba(23,23,43,0.45)]"
     >
-      <ul className="flex items-center gap-1">
-        {items.map((item) => {
-          const Icon = item.icon;
+      <ul className="flex items-center justify-around">
+        {ITEMS.map((item) => {
           const active = isActive(item);
-          const itemClass = `flex w-full flex-col items-center gap-1 rounded-2xl px-2 py-2 text-[10px] font-medium transition ${
-            active
-              ? "bg-brand text-white shadow-[0_12px_24px_-14px_rgba(54,41,183,0.9)]"
-              : "text-muted hover:text-brand"
-          }`;
 
           return (
-            <li key={item.label} className="min-w-0 flex-1">
-              {item.form ? (
-                <form action={item.href} method="post">
-                  <button type="submit" className={itemClass}>
-                    <Icon className="size-[18px]" aria-hidden="true" />
-                    {item.label}
-                  </button>
-                </form>
-              ) : (
-                <Link href={item.href} className={itemClass}>
-                  <Icon className="size-[18px]" aria-hidden="true" />
+            <li key={item.label} className="flex h-11 items-center justify-center">
+              {active ? (
+                <Link
+                  href={item.href}
+                  className="flex h-9 items-center gap-2 rounded-full bg-brand px-4 text-[12px] font-medium text-white shadow-[0_10px_22px_-14px_rgba(54,41,183,0.9)]"
+                >
+                  <DesignIcon name={item.icon} size={20} color="#ffffff" />
                   {item.label}
+                </Link>
+              ) : (
+                <Link
+                  href={item.href}
+                  aria-label={item.label}
+                  className="grid size-10 place-items-center text-[#898989] transition hover:text-brand"
+                >
+                  <DesignIcon name={item.icon} size={20} color="#898989" />
                 </Link>
               )}
             </li>

@@ -3,20 +3,12 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Loader2,
-  LogIn,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { Loader2 } from "lucide-react";
 
+import { DesignIcon } from "@/components/design-icon";
 import {
   errorBannerClass,
   inputClass,
-  labelClass,
   primaryButtonClass,
 } from "@/lib/ui";
 
@@ -42,6 +34,30 @@ function ErrorBanner({ message }: { message: string | null }) {
     <p role="alert" className={errorBannerClass}>
       {message}
     </p>
+  );
+}
+
+function PasswordToggle({
+  visible,
+  onToggle,
+}: {
+  visible: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={visible ? "Hide password" : "Show password"}
+      className="absolute right-3 top-1/2 grid size-8 -translate-y-1/2 place-items-center"
+    >
+      <span className="relative grid place-items-center">
+        <DesignIcon name="eye" size={20} color="#898989" />
+        {visible ? (
+          <span className="absolute left-1/2 top-1/2 h-px w-5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-[#898989]" />
+        ) : null}
+      </span>
+    </button>
   );
 }
 
@@ -92,8 +108,8 @@ export function LoginForm() {
   return (
     <div className="space-y-5">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor="login-email" className={labelClass}>
+        <div>
+          <label htmlFor="login-email" className="sr-only">
             Email
           </label>
           <input
@@ -101,7 +117,7 @@ export function LoginForm() {
             name="email"
             type="email"
             autoComplete="email"
-            placeholder="alex@usdolla.test"
+            placeholder="Email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             className={inputClass}
@@ -109,8 +125,8 @@ export function LoginForm() {
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="login-password" className={labelClass}>
+        <div>
+          <label htmlFor="login-password" className="sr-only">
             Password
           </label>
           <div className="relative">
@@ -119,82 +135,61 @@ export function LoginForm() {
               name="password"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
-              placeholder="••••••••"
+              placeholder="Password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               className={`${inputClass} pr-12`}
               required
             />
-            <button
-              type="button"
-              onClick={() => setShowPassword((value) => !value)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:text-brand"
-            >
-              {showPassword ? (
-                <EyeOff className="size-4" aria-hidden="true" />
-              ) : (
-                <Eye className="size-4" aria-hidden="true" />
-              )}
-            </button>
+            <PasswordToggle
+              visible={showPassword}
+              onToggle={() => setShowPassword((value) => !value)}
+            />
           </div>
-          <p className="pt-0.5 text-right text-[10px] font-medium text-muted">
-            Password resets are handled by an admin.
-          </p>
         </div>
+
+        <p className="text-right text-[12px] font-medium text-[#cacaca]">
+          Forgot your password?
+        </p>
 
         <ErrorBanner message={error} />
 
         <button type="submit" disabled={pending !== null} className={primaryButtonClass}>
           {pending === "form" ? (
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <LogIn className="size-4" aria-hidden="true" />
-          )}
+          ) : null}
           {pending === "form" ? "Signing in…" : "Sign in"}
         </button>
       </form>
 
-      <div className="rounded-2xl border border-brand-soft bg-[#faf9ff] p-3.5">
-        <p className="text-center text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">
-          Quick demo access
-        </p>
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => handleQuickLogin("alex")}
-            disabled={pending !== null}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-white text-[11px] font-medium text-foreground ring-1 ring-border-subtle transition hover:text-brand disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {pending === "alex" ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Sparkles className="size-3.5 text-brand" aria-hidden="true" />
-            )}
-            Alex · User
-          </button>
-          <button
-            type="button"
-            onClick={() => handleQuickLogin("admin")}
-            disabled={pending !== null}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-white text-[11px] font-medium text-foreground ring-1 ring-border-subtle transition hover:text-brand disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {pending === "admin" ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <ShieldCheck className="size-3.5 text-brand" aria-hidden="true" />
-            )}
-            Admin
-          </button>
-        </div>
-      </div>
-
-      <p className="text-center text-xs text-muted">
-        New here?{" "}
-        <Link href="/register" className="font-semibold text-brand hover:underline">
-          Register with an invite code
+      <p className="text-center text-[12px] text-[#343434]">
+        Don&apos;t have an account?{" "}
+        <Link href="/register" className="font-medium text-brand hover:underline">
+          Sign Up
         </Link>
       </p>
+
+      <div className="flex items-center justify-center gap-3 text-[12px] text-[#cacaca]">
+        <span>Demo access</span>
+        <span className="h-3 w-px bg-[#ececf4]" />
+        <button
+          type="button"
+          onClick={() => handleQuickLogin("alex")}
+          disabled={pending !== null}
+          className="font-medium text-brand transition hover:underline disabled:opacity-60"
+        >
+          {pending === "alex" ? "Loading…" : "Alex"}
+        </button>
+        <span className="h-3 w-px bg-[#ececf4]" />
+        <button
+          type="button"
+          onClick={() => handleQuickLogin("admin")}
+          disabled={pending !== null}
+          className="font-medium text-brand transition hover:underline disabled:opacity-60"
+        >
+          {pending === "admin" ? "Loading…" : "Admin"}
+        </button>
+      </div>
     </div>
   );
 }
@@ -234,8 +229,8 @@ export function RegisterForm() {
   return (
     <div className="space-y-5">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor="register-name" className={labelClass}>
+        <div>
+          <label htmlFor="register-name" className="mb-1.5 block text-[12px] font-medium text-[#979797]">
             Full name
           </label>
           <input
@@ -250,8 +245,8 @@ export function RegisterForm() {
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="register-email" className={labelClass}>
+        <div>
+          <label htmlFor="register-email" className="mb-1.5 block text-[12px] font-medium text-[#979797]">
             Email
           </label>
           <input
@@ -267,8 +262,8 @@ export function RegisterForm() {
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="register-password" className={labelClass}>
+        <div>
+          <label htmlFor="register-password" className="mb-1.5 block text-[12px] font-medium text-[#979797]">
             Password
           </label>
           <div className="relative">
@@ -284,23 +279,15 @@ export function RegisterForm() {
               className={`${inputClass} pr-12`}
               required
             />
-            <button
-              type="button"
-              onClick={() => setShowPassword((value) => !value)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:text-brand"
-            >
-              {showPassword ? (
-                <EyeOff className="size-4" aria-hidden="true" />
-              ) : (
-                <Eye className="size-4" aria-hidden="true" />
-              )}
-            </button>
+            <PasswordToggle
+              visible={showPassword}
+              onToggle={() => setShowPassword((value) => !value)}
+            />
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="register-invite" className={labelClass}>
+        <div>
+          <label htmlFor="register-invite" className="mb-1.5 block text-[12px] font-medium text-[#979797]">
             Invite code
           </label>
           <input
@@ -313,8 +300,7 @@ export function RegisterForm() {
             className={`${inputClass} uppercase tracking-[0.12em]`}
             required
           />
-          <p className="flex items-center gap-1.5 pt-0.5 text-[10px] font-medium text-muted">
-            <ShieldCheck className="size-3 text-brand" aria-hidden="true" />
+          <p className="mt-1.5 text-[10px] font-medium text-[#cacaca]">
             Invite-only · single-use · expires within 24 hours
           </p>
         </div>
@@ -324,17 +310,15 @@ export function RegisterForm() {
         <button type="submit" disabled={pending} className={primaryButtonClass}>
           {pending ? (
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <ArrowRight className="size-4" aria-hidden="true" />
-          )}
+          ) : null}
           {pending ? "Creating account…" : "Create account"}
         </button>
       </form>
 
-      <p className="text-center text-xs text-muted">
+      <p className="text-center text-[12px] text-[#343434]">
         Already have an account?{" "}
-        <Link href="/login" className="font-semibold text-brand hover:underline">
-          Sign in
+        <Link href="/login" className="font-medium text-brand hover:underline">
+          Sign In
         </Link>
       </p>
     </div>

@@ -39,17 +39,22 @@ export async function getUserById(id: string) {
   return db.orm.public.User.where({ id }).first();
 }
 
-export async function getHistoryForUser(userId: string): Promise<HistoryEntry[]> {
+export async function getHistoryForUser(
+  userId: string,
+  options: { limit?: number } = {},
+): Promise<HistoryEntry[]> {
+  const limit = Math.min(Math.max(options.limit ?? HISTORY_LIMIT, 1), 200);
+
   const [incoming, outgoing] = await Promise.all([
     db.orm.public.Transaction.where({ receiverId: userId })
       .include('sender')
       .orderBy((tx) => tx.createdAt.desc())
-      .limit(HISTORY_LIMIT)
+      .limit(limit)
       .all(),
     db.orm.public.Transaction.where({ senderId: userId })
       .include('receiver')
       .orderBy((tx) => tx.createdAt.desc())
-      .limit(HISTORY_LIMIT)
+      .limit(limit)
       .all(),
   ]);
 
@@ -85,7 +90,7 @@ export async function getHistoryForUser(userId: string): Promise<HistoryEntry[]>
 
   return entries
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-    .slice(0, HISTORY_LIMIT);
+    .slice(0, limit);
 }
 
 export async function listUsersForAdmin(): Promise<AdminUserRow[]> {

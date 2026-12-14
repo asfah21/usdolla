@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Loader2, Ticket } from "lucide-react";
+import { Check, Copy, Loader2 } from "lucide-react";
+import { DesignIcon } from "@/components/design-icon";
 
 import {
   cardClass,
@@ -106,12 +107,12 @@ export function AdminCreateInviteForm() {
   return (
     <form onSubmit={handleSubmit} className={cardClass}>
       <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#e4faf5] text-[#0f9e84]">
-          <Ticket className="size-4" aria-hidden="true" />
+        <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-[#e4faf5] text-[#0f9e84]">
+          <DesignIcon name="invites" size={20} color="#0f9e84" />
         </span>
         <div>
-          <h2 className="text-sm font-semibold text-foreground">New invite code</h2>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+          <h2 className="text-[14px] font-semibold text-[#343434]">New invite code</h2>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-[#979797]">
             Single-use. Expires in 1–24 hours. Leave the code empty to generate one.
           </p>
         </div>
@@ -120,7 +121,7 @@ export function AdminCreateInviteForm() {
       <div className="mt-4 space-y-3.5">
         <div className="space-y-1.5">
           <label htmlFor="invite-code" className={labelClass}>
-            Code <span className="normal-case text-muted/60">(optional)</span>
+            Code <span className="normal-case text-[#cacaca]">(optional)</span>
           </label>
           <div className="flex gap-2">
             <input
@@ -136,7 +137,7 @@ export function AdminCreateInviteForm() {
               type="button"
               onClick={() => setCode(randomInviteCode())}
               disabled={pending}
-              className="h-12 shrink-0 rounded-xl border border-border-subtle bg-white px-3 text-[11px] font-semibold text-brand transition hover:border-brand/30 disabled:opacity-60"
+              className="h-11 shrink-0 rounded-[15px] border border-[#ececf4] bg-white px-3 text-[12px] font-semibold text-brand transition hover:border-brand/30 disabled:opacity-60"
             >
               Generate
             </button>
@@ -165,7 +166,7 @@ export function AdminCreateInviteForm() {
 
           <div className="space-y-1.5">
             <label htmlFor="invite-note" className={labelClass}>
-              Note <span className="normal-case text-muted/60">(optional)</span>
+              Note <span className="normal-case text-[#cacaca]">(optional)</span>
             </label>
             <input
               id="invite-note"
@@ -193,7 +194,7 @@ export function AdminCreateInviteForm() {
             Invite created
           </p>
           <div className="mt-1.5 flex items-center justify-between gap-2">
-            <p className="text-lg font-semibold tracking-[0.1em] text-brand">
+            <p className="text-[18px] font-semibold tracking-[0.1em] text-brand">
               {created.code}
             </p>
             <button
@@ -209,7 +210,7 @@ export function AdminCreateInviteForm() {
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <p className="mt-1.5 text-[10px] text-muted">
+          <p className="mt-1.5 text-[10px] text-[#979797]">
             Expires{" "}
             {new Date(created.expiresAt).toLocaleString("en-US", {
               month: "short",
@@ -227,7 +228,7 @@ export function AdminCreateInviteForm() {
         {pending ? (
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         ) : (
-          <Ticket className="size-4" aria-hidden="true" />
+          <DesignIcon name="invites" size={18} color="#ffffff" />
         )}
         {pending ? "Creating invite…" : "Create invite code"}
       </button>

@@ -206,6 +206,10 @@ User baru: `isAdmin = false`, `balance = 0`, `inviteCode` diisi kode yang dipaka
 | Route | Tipe render | Akses |
 |---|---|---|
 | `/` | PPR (shell statis + konten dinamis) | user login; belum login → `/login` |
+| `/activity` | PPR | user login |
+| `/notifications` | PPR | user login |
+| `/settings` | PPR | user login |
+| `/card` | PPR | user login |
 | `/admin` | PPR | admin; belum login → `/login`, bukan admin → `/` |
 | `/admin/invites` | PPR | admin; belum login → `/login`, bukan admin → `/` |
 | `/login` | Static | publik (tetap tampil walau sudah login) |
@@ -213,48 +217,84 @@ User baru: `isAdmin = false`, `balance = 0`, `inviteCode` diisi kode yang dipaka
 
 ### `/login`
 
-- Layout auth: header ungu dengan tombol back + brand, sheet putih `Welcome Back`, ilustrasi lock, form email + password dengan toggle show/hide.
-- Error feedback dan loading state; helper text reset password ditangani admin.
-- Kartu **Quick demo access** dengan tombol `Alex · User` dan `Admin`.
+- Layout auth: header ungu tanpa back arrow (login adalah entry point), brand USDolla, sheet putih `Rectangle 33` mulai `y=108`, ilustrasi lock 213×165, form email + password dengan toggle show/hide.
+- Placeholder-only fields (`Email`, `Password`) dengan `sr-only` label; input 327×44 radius 15; tombol `Sign in` 44px.
+- Error feedback dan loading state; teks `Forgot your password?` di kanan.
+- Footer `Don't have an account? Sign Up` dan **Quick demo access** `Alex` / `Admin`.
 - Redirect setelah login: admin → `/admin`, user → `/`.
 - Quick login memanggil `POST /api/auth/quick-login`; hanya menerima `demo: "alex" | "admin"` (Sarah tidak punya tombol, tetap bisa login manual).
 
 ### `/register`
 
-- Layout auth yang sama dengan ilustrasi phone; field nama, email, password (toggle), dan invite code (auto-uppercase).
+- Header dengan `BackButton` (kembali ke halaman sebelumnya, fallback `/login`), brand, sheet putih, ilustrasi phone 213×165.
+- Field nama, email, password (toggle), dan invite code (auto-uppercase).
 - Catatan `Invite-only · single-use · expires within 24 hours`; link ke `/login`.
 
 ### `/` User Dashboard
 
-- Header ungu `#3629b7`: avatar inisial + `Welcome back` / `Hi, <nama depan>`, bell invite (admin, badge merah) dan tombol logout (form POST ke `/api/auth/logout`).
-- **Balance card**: kartu gradient navy → biru dengan lingkaran dekoratif, label `Digital US Dolla Balance`, sublabel `$1 = 1 DUSD`, saldo besar `tabular-nums`, nama + email, label `Sandbox` + `DUSD`, dan strip pink di bawah kartu.
-- **Quick actions**: grid 3 kolom berisi tile `Buy DUSD`, `Send`, `Activity` (anchor `#history`); admin mendapat tambahan `Admin` dan `Invites`.
-- `Buy DUSD` dan `Send` membuka **bottom sheet** native `<dialog>` (handle, judul ungu, backdrop blur; tutup via X/Escape/klik backdrop).
+- Header ungu `#3629b7`: avatar 50px + `Hi, <nama depan>` 16 Medium; **bell 24px hanya untuk notifikasi** → `/notifications`, dengan badge jumlah notifikasi terbaru.
+- **Sheet putih**: `Rectangle 33` `#FFFFFF` radius 30 mulai di bawah header; konten padding 24px. Tidak ada background off-white.
+- **Balance card**: 327×204 (aspect ratio), gradient `#1e1671` / `#1573ff` / `#4eb4ff`, nama 24 Regular, label `Digital US Dolla Balance` 14 Medium, `$1 = 1 DUSD`, nomor `DUSD •••• 2026`, saldo 20 SemiBold, wordmark `DUSD`, strip pink di bawah.
+- **Quick actions**: grid 3 kolom tile putih 104px dengan icon asli 24–28px.
+  - User: `Buy DUSD`, `Send`, `Receive`, `Activity`, `Card`, `Settings`.
+  - Admin: tambah `Admin` dan `Invites`.
+- `Buy DUSD`, `Send`, dan `Receive` membuka **bottom sheet** native `<dialog>` (handle, judul 20, backdrop blur; tutup via X/Escape/klik backdrop). `Receive` menampilkan email user + tombol copy.
 - Top-up modal: input nominal + preset **$25 / $100 / $500**, info batas $1–$10.000.
 - Transfer modal: email penerima, nominal, catatan opsional (maks 140).
 - Setelah sukses, sheet berganti ke **success screen** dengan ilustrasi, judul, ringkasan nominal/penerima, dan tombol `Done`.
-- Ringkasan `In · recent` / `Out · recent` dari transaksi yang dimuat.
-- **Transaction history**: maksimal 25 entri terbaru (gabungan masuk+keluar, urut `createdAt` desc), dikelompokkan per hari (`Today`, `Yesterday`, lalu `MMM d`). Ikon berwarna per tipe, label `From <nama>` / `To <nama>`, tipe (`Sandbox top-up` / `P2P transfer` / `Admin adjustment`), catatan/email, dan jam (`Intl.DateTimeFormat` en-US). Nominal masuk hijau `+$`, keluar pink `−$`. Ada empty state.
-- **Bottom nav** fixed: user `Home / Activity / Send / Sign out`; admin `Home / Activity / Admin / Invites`. Item aktif memakai pill ungu. `Send` membuka sheet lewat query `/?action=send` (di-remount dengan `key`), lalu URL dibersihkan saat sheet ditutup.
+- **Recent activity**: 3 transaksi terbaru + link `See all` ke `/activity`.
+- **Transaction rows**: icon kotak berwarna 40px, judul 14 Medium, subtitle 12, nominal 14 SemiBold (`+` brand, `−` pink), label hari `12 SemiBold #979797`.
+- **Bottom nav** fixed 4 tab: `Home / Activity / Card / Settings`. Hanya tab aktif yang menampilkan label di dalam pill ungu 92×36; tab lain icon 20px saja. `Send` dibuka dari tile Home lewat query `/?action=send` (di-remount dengan `key`), lalu URL dibersihkan saat sheet ditutup. Admin tetap mengakses **Invites** lewat tile dashboard dan menu Settings (nav tetap 4 tab seperti kit).
+
+### `/activity`
+
+- Header ungu lega dengan `BackButton` (previous page, fallback `/`) + `Activity`.
+- Tanpa balance card besar; sheet dimulai dengan summary 3 kolom: `Balance`, `In`, `Out`.
+- Filter `All / In / Out` (link query `?filter=in|out`), list sampai 100 transaksi, dikelompokkan per hari.
+- Empty state bila tidak ada transaksi.
+
+### `/notifications`
+
+- Bell di dashboard selalu menuju halaman ini; tidak pernah ke invites/activity.
+- Notifikasi diturunkan dari event yang sudah ada (tanpa tabel baru):
+  - user: incoming transfer, top-up, admin credit;
+  - admin: invite code used dan tester baru.
+- List dengan icon kit + waktu, badge jumlah notifikasi di bell, empty state.
+- `BackButton` kembali ke halaman sebelumnya (fallback `/`).
+
+### `/settings`
+
+- Header ungu lega dengan `BackButton` (previous page, fallback `/`) + `Settings`; arrow dan judul sejajar satu baris (`items-center`, `leading-none`).
+- Avatar 96px overlap sheet, nama + email (+ badge admin).
+- Menu: `Account & card` → `/card`; `Admin console` dan `Invite codes` (admin); `App information`; `Sign out`.
+- `Sign out` membuka **dialog konfirmasi** `Sign out?` / `Are you sure you want to sign out of your USDolla wallet?` dengan tombol `Cancel` dan `Sign out` (POST `/api/auth/logout`).
+
+### `/card`
+
+- Header ungu `ScreenHeader` (back + `Card`) seperti Settings, sheet putih radius 30, dan bottom nav dengan tab `Card` aktif.
+- `BackButton` kembali ke halaman sebelumnya (fallback `/settings`).
+- Baris: `Name`, `Card number` (`•••• •••• 2026`), `Type` (`DUSD sandbox`), `Valid from`, `Available balance`.
+- Catatan `Sandbox preview — no real card is issued.`
 
 ### Theme
 
-Light indigo banking, diadaptasi dari kit **iBank / FinPay** (file `.fig` dibaca lewat FigCraft): brand `#3629b7`, brand-2 `#5655b9`, background aplikasi `#f7f7fc`, surface putih, teks `#17172b`, muted `#8b8ba7`, border `#ecebf4`, aksen pink `#ff4267`, biru `#0890fe`, orange `#ffaf2a`, teal `#1fc2a4`. Font **Poppins** via `next/font/google`. Token Tailwind 4 di `src/app/globals.css` (`--color-brand`, `--color-brand-soft`, `--color-pink`, `--color-blue`, dll.). Header ungu full-bleed, konten memakai sheet putih radius 30 (`rounded-t-[30px]`) di dalam container `max-w-md`; ilustrasi SVG ada di `public/illustrations/`.
+Light indigo banking, diadaptasi 1:1 dari kit **iBank / FinPay** (file `.fig` dibaca lewat FigCraft): brand `#3629b7`, brand-2 `#5655b9`, teks `#343434`, muted `#979797`, border `#ececf4`, aksen pink `#ff4267`, biru `#0890fe`, orange `#fb6b18`, teal `#52d5ba`. Font **Poppins** via `next/font/google` dengan skala asli: 24 SemiBold heading, 16 Medium nav/greeting, 14 Medium body, 12 Regular/Medium secondary, 20 SemiBold saldo, 24 Regular nama kartu. Tidak ada uppercase tracking kecil.
+
+Lapisan **Rectangle 33** diimplementasikan eksplisit: parent `bg-brand`, sheet `rounded-t-[30px] bg-white`; sudut radius memperlihatkan ungu di belakangnya. Icon asli diekspor ke `public/icons/` (14 SVG) dan dirender lewat CSS mask `DesignIcon` agar bisa diwarnai; ilustrasi di `public/illustrations/`. Konten memakai container `max-w-md`, acuan visual 375×812.
 
 ### `/admin` Admin Console
 
 - Proteksi server-side via `requireAdmin()`.
-- Header ungu dengan pill **← Dashboard** dan brand; konten sheet `rounded-t-[30px]`.
-- Metrik 2×2: **Testers**, **Total float** (jumlah saldo semua akun), **Transactions** (`Transaction` count via ORM aggregate), dan **Active invites**.
+- Header ungu simple dengan `BackButton` (previous page, fallback `/settings`) + `Admin`, sheet putih `rounded-t-[30px]`.
+- Metrik 2×2: **Testers**, **Total float** (jumlah saldo semua akun), **Transactions** (`Transaction` count via ORM aggregate), dan **Active invites** — memakai icon asli kit.
 - Kartu gradient **Invite codes** menuju `/admin/invites` dengan jumlah kode aktif.
 - Form **Create tester account**: nama, email, password sementara (min. 8), checkbox admin. Akun dibuat dengan saldo $0.00 dan langsung bisa login.
-- Daftar akun (bukan tabel): avatar inisial berwarna, nama (+ badge `Admin`), email, dan saldo rata kanan.
+- Daftar akun: avatar inisial berwarna, nama (+ badge `Admin`), email, dan saldo rata kanan.
 - Form adjustment: dropdown user, toggle Credit/Debit, nominal, alasan (wajib), feedback sukses/error, `router.refresh()` setelah sukses.
 
 ### `/admin/invites` Invite Management
 
-- Proteksi server-side via `requireAdmin()`; tautan kembali ke `/admin`.
-- Ringkasan **Active / Used / Expired** dari 100 kode terbaru.
+- Proteksi server-side via `requireAdmin()`; tautan kembali ke `/admin`.- Ringkasan **Active / Used / Expired** dari 100 kode terbaru.
 - Form **New invite code**:
   - kode manual opsional (A–Z, 0–9, tanda hubung; 3–32 karakter) atau tombol **Generate** (`USD-XXXX-XXXX`),
   - durasi 1 / 6 / 12 / 24 jam (default 24, maksimum 24),
@@ -364,7 +404,8 @@ Sudah diterapkan:
 - Debit admin mengurangi saldo target tanpa mengkredit admin (lihat §10) — konsisten dengan top-up yang juga "mencetak" saldo simulasi.
 - Invite code belum bisa dicabut/diperpanjang dari UI; tidak ada pengiriman email otomatis.
 - `/login` tidak auto-redirect bila user sudah login.
-- Belum ada avatar inisial di riwayat.
+- Notifikasi belum punya status read/unread (badge dihitung dari event terbaru dan tidak “cleared” setelah dibuka); belum ada push/email.
+- Invite codes tidak dimasukkan ke bottom nav (tetap di Settings + tile dashboard admin) agar nav 4 tab sesuai kit.
 
 ## 13. Demo Accounts & Seeder
 
@@ -424,7 +465,7 @@ Sudah dijalankan dan lulus:
 
 - `npx tsc --noEmit` — tanpa error.
 - `npm run lint` — bersih (generated Prisma & folder skill dikecualikan).
-- `npm run build` — sukses; route: `/`, `/admin`, `/admin/invites` PPR (◐), `/login` dan `/register` statis (○), semua API dinamis (ƒ).
+- `npm run build` — sukses; route: `/`, `/activity`, `/notifications`, `/settings`, `/card`, `/admin`, `/admin/invites` PPR (◐), `/login` dan `/register` statis (○), semua API dinamis (ƒ).
 - Smoke test API (dev server):
   - login benar 200; password salah 401.
   - quick-login alex 200; demo invalid 400.
@@ -438,9 +479,14 @@ Sudah dijalankan dan lulus:
   - transfer sukses 200; saldo kurang 422; self-transfer 400; nominal `0.001` → 400.
   - admin adjust sebagai user 403; sebagai admin 200 (credit & debit).
   - logout 303 + cookie terhapus.
-- Render halaman `/`, `/admin`, dan `/admin/invites` dicek di dev server (saldo, riwayat, metrik, daftar akun, status invite tampil benar).
-- UI redesign diverifikasi dengan screenshot headless Edge pada viewport 390×844 (DPR 2): `/login`, `/register`, dashboard user, dashboard admin, `/admin`, `/admin/invites`; tidak ada horizontal overflow.
-- Login lewat form asli berhasil (Sarah → `/`, greeting tampil); bottom-nav `Send` membuka sheet, close membersihkan query, dan membuka lagi berhasil.
+- Render halaman `/`, `/activity`, `/notifications`, `/settings`, `/card`, `/admin`, dan `/admin/invites` dicek di dev server (saldo, riwayat, notifikasi, metrik, daftar akun, status invite tampil benar).
+- UI redesign diverifikasi dengan screenshot headless Edge pada viewport **375×812** (DPR 2) untuk `/login`, `/register`, dashboard user/admin, `/activity`, `/notifications`, `/settings`, `/card`, `/admin`, `/admin/invites`; semua memakai sheet putih `Rectangle 33` dan tidak ada horizontal overflow.
+- Icon asli hasil ekspor FigCraft (14 SVG di `public/icons/`) dicek render-nya di tile, nav, bell, back, dan eye; font Poppins memakai skala 24/20/16/14/12.
+- Login lewat form asli berhasil (Sarah → `/`, greeting tampil); tile `Send` di dashboard membuka sheet, close membersihkan query, dan membuka lagi berhasil.
+- Back button memakai history: Home → Settings → back = Home; Home → Card → back = Home (bukan hard-code Settings); direct load `/settings` → back fallback ke `/`.
+- Bell di dashboard selalu `href="/notifications"`; halaman notifikasi user dan admin tampil, badge menghitung notifikasi terbaru.
+- Activity filter `?filter=in` hanya menampilkan transaksi masuk; nav menandai tab `Activity` aktif; balance card besar sudah dihapus dan diganti summary Balance/In/Out.
+- Logout: dialog `Sign out?` muncul, `Cancel` menutup, konfirmasi `Sign out` mengarah ke `/login` dan cookie session hilang.
 - Alur UI top-up dan transfer diuji sampai success screen (`Top-up successful!`, `Transfer successful!`), lalu data uji dibersihkan.
 - Data uji dibersihkan; database dikembalikan ke kondisi seed awal (3 user, 0 invite, saldo $1.000 / $250 / $100).
 
@@ -456,6 +502,12 @@ Acceptance yang belum diuji otomatis: double-submit/idempotency (belum ada mekan
 | Sandbox Top-Up | ✅ |
 | P2P Transfer (atomic, row lock) | ✅ |
 | Activity feed dari database | ✅ |
+| Activity page dengan filter All/In/Out | ✅ |
+| Notifications page dari bell | ✅ |
+| Back button mengikuti history browser | ✅ |
+| Settings page + logout confirmation | ✅ |
+| Card detail page (sandbox preview) | ✅ |
+| UI mengikuti kit iBank/FinPay (font, icon, sheet putih) | ✅ |
 | Admin Console | ✅ |
 | Admin balance adjustment | ✅ |
 | Admin membuat user langsung | ✅ |

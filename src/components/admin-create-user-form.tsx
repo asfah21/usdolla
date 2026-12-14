@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, UserPlus } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { DesignIcon } from "@/components/design-icon";
 
 import {
   cardClass,
@@ -63,12 +64,12 @@ export function AdminCreateUserForm() {
   return (
     <form onSubmit={handleSubmit} className={cardClass}>
       <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
-          <UserPlus className="size-4" aria-hidden="true" />
+        <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-brand-soft text-brand">
+          <DesignIcon name="invites" size={20} color="#ff4267" />
         </span>
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Create tester account</h2>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+          <h2 className="text-[14px] font-semibold text-[#343434]">Create tester account</h2>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-[#979797]">
             Adds a user directly, without an invite code. Share the temporary password with
             them.
           </p>
@@ -127,12 +128,12 @@ export function AdminCreateUserForm() {
           />
         </div>
 
-        <label className="flex items-center gap-2 text-[11px] font-medium text-muted">
+        <label className="flex items-center gap-2 text-[12px] font-medium text-[#979797]">
           <input
             type="checkbox"
             checked={isAdmin}
             onChange={(event) => setIsAdmin(event.target.checked)}
-            className="size-4 rounded border-border-subtle accent-brand"
+            className="size-4 rounded border-[#ececf4] accent-brand"
           />
           Grant admin access
         </label>
@@ -154,7 +155,7 @@ export function AdminCreateUserForm() {
         {pending ? (
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         ) : (
-          <UserPlus className="size-4" aria-hidden="true" />
+          <DesignIcon name="invites" size={18} color="#ffffff" />
         )}
         {pending ? "Creating account…" : "Create account"}
       </button>

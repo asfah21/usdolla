@@ -10,6 +10,7 @@ inspect all testers and adjust balances manually.
 
 - **Next.js 16** App Router with Cache Components / PPR (`cacheComponents: true`)
 - **Tailwind CSS 4** with a light indigo banking theme (Poppins, mobile-first)
+- **Figma-to-code assets** — icons and illustrations exported from the iBank/FinPay kit via FigCraft
 - **Prisma 8** contract-first (`prisma/contract.prisma` → `prisma/contract.json` / `.d.ts`)
 - **PostgreSQL 15** via `@prisma/orm-postgres`
 - **Auth** JWT (`jose`) in an HTTP-only `session` cookie, passwords hashed with `bcryptjs`
@@ -22,8 +23,13 @@ inspect all testers and adjust balances manually.
 - Top-up from $1.00 to $10,000.00 per operation
 - P2P transfer by recipient email with an optional note
 - Atomic transfers: `SELECT ... FOR UPDATE` row locks, no overdraft, sender ≠ receiver
-- Grouped transaction history (Today / Yesterday / date) with coloured icons and green/red amounts
-- Mobile app shell: greeting header, gradient DUSD balance card, quick-action tiles, and a fixed bottom nav
+- Grouped transaction history (Today / Yesterday / date) with the kit’s coloured icons
+- Dedicated **Activity** page with All / In / Out filters and a compact Balance/In/Out summary
+- **Notifications** page opened from the bell (incoming money, invite usage, new testers)
+- Mobile app shell: greeting header, gradient DUSD card, quick-action tiles, and the kit’s four-tab bottom nav (Home / Activity / Card / Settings)
+- **Settings** page (account, card, admin tools, sign out) and **Card** detail page
+- Logout confirmation dialog (“Sign out?” / Cancel / Sign out)
+- History-aware back buttons on secondary pages (returns to the real previous page, with a safe fallback)
 - Success screens with illustrations after top-up and transfer
 - Admin console: metrics, all accounts, direct tester creation, Credit/Debit adjustments recorded as `ADMIN_ADJUST`
 - Invite-code management: generate or enter a code manually, set expiry, see active/used/expired status

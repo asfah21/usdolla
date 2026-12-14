@@ -11,18 +11,9 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowDownToLine,
-  Loader2,
-  Plus,
-  ReceiptText,
-  Send,
-  ShieldCheck,
-  Ticket,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Check, Copy, Loader2, X } from "lucide-react";
 
+import { DesignIcon, type DesignIconName } from "@/components/design-icon";
 import { formatCents, parseAmountToCents } from "@/lib/money";
 import {
   chipClass,
@@ -83,22 +74,22 @@ function Sheet({ open, onClose, title, description, children }: SheetProps) {
         }
       }}
       aria-labelledby={titleId}
-      className="fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border-0 bg-white p-0 text-foreground shadow-[0_-30px_80px_-30px_rgba(21,17,92,0.5)]"
+      className="fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[30px] border-0 bg-white p-0 text-[#343434] shadow-[0_-30px_80px_-30px_rgba(21,17,92,0.5)]"
     >
       <div className="px-6 pb-1 pt-3">
         <div aria-hidden="true" className="mx-auto h-1.5 w-12 rounded-full bg-[#e7e6f1]" />
         <div className="mt-4 flex items-start justify-between gap-3">
           <div>
-            <h2 id={titleId} className="text-lg font-semibold tracking-tight text-brand">
+            <h2 id={titleId} className="text-[20px] font-semibold tracking-tight text-brand">
               {title}
             </h2>
-            <p className="mt-1 text-[11px] leading-relaxed text-muted">{description}</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-[#979797]">{description}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-[#f4f3fa] text-muted transition hover:text-foreground"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-[#f4f3fa] text-[#898989] transition hover:text-brand"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -185,8 +176,10 @@ function SuccessView({
         unoptimized
         className="h-[150px] w-auto"
       />
-      <h3 className="mt-2 text-xl font-semibold tracking-tight text-brand">{title}</h3>
-      <p className="mt-1.5 max-w-[17rem] text-[11px] leading-relaxed text-muted">{message}</p>
+      <h3 className="mt-2 text-[20px] font-semibold tracking-tight text-brand">{title}</h3>
+      <p className="mt-1.5 max-w-[17rem] text-[12px] leading-relaxed text-[#979797]">
+        {message}
+      </p>
       <button type="button" onClick={onDone} className={`${primaryButtonClass} mt-6`}>
         Done
       </button>
@@ -196,24 +189,26 @@ function SuccessView({
 
 type Tile = {
   label: string;
-  icon: LucideIcon;
-  tint: string;
-  sheet?: "buy" | "send";
+  icon: DesignIconName;
+  color: string;
+  sheet?: "buy" | "send" | "receive";
   href?: string;
 };
 
 const TILE_CLASS =
-  "group flex flex-col items-center gap-2.5 rounded-[18px] border border-border-subtle/70 bg-white px-2 py-4 shadow-[0_16px_36px_-32px_rgba(23,23,43,0.65)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-30px_rgba(23,23,43,0.5)] active:scale-[0.98]";
+  "flex h-[104px] flex-col items-center justify-center gap-3 rounded-[16px] bg-white px-2 text-center shadow-[0_14px_32px_-26px_rgba(23,23,43,0.55)] ring-1 ring-[#f6f5fb] transition hover:-translate-y-0.5 active:scale-[0.98]";
 
 export function WalletActions({
   isAdmin = false,
   initialAction,
+  userEmail,
 }: {
   isAdmin?: boolean;
   initialAction?: "buy" | "send";
+  userEmail: string;
 }) {
   const router = useRouter();
-  const [openSheet, setOpenSheet] = useState<"buy" | "send" | null>(
+  const [openSheet, setOpenSheet] = useState<"buy" | "send" | "receive" | null>(
     initialAction ?? null,
   );
 
@@ -225,36 +220,24 @@ export function WalletActions({
   }
 
   const tiles: Tile[] = [
-    {
-      label: "Buy DUSD",
-      icon: Plus,
-      tint: "bg-brand-soft text-brand",
-      sheet: "buy",
-    },
-    {
-      label: "Send",
-      icon: Send,
-      tint: "bg-[#ffe8ee] text-pink",
-      sheet: "send",
-    },
-    {
-      label: "Activity",
-      icon: ReceiptText,
-      tint: "bg-[#e6f3ff] text-blue",
-      href: "#history",
-    },
+    { label: "Buy DUSD", icon: "wallet", color: "#3629b7", sheet: "buy" },
+    { label: "Send", icon: "transfer", color: "#ff4267", sheet: "send" },
+    { label: "Receive", icon: "receive", color: "#0890fe", sheet: "receive" },
+    { label: "Activity", icon: "activity", color: "#3629b7", href: "/activity" },
+    { label: "Card", icon: "card", color: "#fb6b18", href: "/card" },
+    { label: "Settings", icon: "settings", color: "#898989", href: "/settings" },
     ...(isAdmin
       ? [
           {
             label: "Admin",
-            icon: ShieldCheck,
-            tint: "bg-[#fff4e0] text-[#d98a00]",
+            icon: "mobile-banking" as const,
+            color: "#ffaf2a",
             href: "/admin",
           },
           {
             label: "Invites",
-            icon: Ticket,
-            tint: "bg-[#e4faf5] text-[#0f9e84]",
+            icon: "invites" as const,
+            color: "#ff4267",
             href: "/admin/invites",
           },
         ]
@@ -265,15 +248,10 @@ export function WalletActions({
     <>
       <div className="grid grid-cols-3 gap-3">
         {tiles.map((tile) => {
-          const Icon = tile.icon;
           const content = (
             <>
-              <span
-                className={`grid size-11 place-items-center rounded-[14px] ${tile.tint}`}
-              >
-                <Icon className="size-5" aria-hidden="true" />
-              </span>
-              <span className="text-[10px] font-semibold text-[#565674]">
+              <DesignIcon name={tile.icon} size={28} color={tile.color} />
+              <span className="text-[12px] font-medium leading-4 text-[#343434]">
                 {tile.label}
               </span>
             </>
@@ -302,6 +280,11 @@ export function WalletActions({
 
       <TopupSheet open={openSheet === "buy"} onClose={closeSheet} />
       <TransferSheet open={openSheet === "send"} onClose={closeSheet} />
+      <ReceiveSheet
+        open={openSheet === "receive"}
+        onClose={closeSheet}
+        email={userEmail}
+      />
     </>
   );
 }
@@ -345,7 +328,7 @@ function TopupForm({ onDone }: { onDone: () => void }) {
           Amount in USD
         </label>
         <div className="relative">
-          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-muted">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[16px] font-semibold text-[#979797]">
             $
           </span>
           <input
@@ -356,7 +339,7 @@ function TopupForm({ onDone }: { onDone: () => void }) {
             placeholder="100.00"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
-            className={`${inputClass} pl-8 text-base font-semibold tabular-nums`}
+            className={`${inputClass} pl-8 text-[16px] font-semibold tabular-nums`}
             required
           />
         </div>
@@ -381,7 +364,7 @@ function TopupForm({ onDone }: { onDone: () => void }) {
         {pending ? (
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         ) : (
-          <ArrowDownToLine className="size-4" aria-hidden="true" />
+          <DesignIcon name="wallet" size={20} color="#ffffff" />
         )}
         {pending ? "Adding funds…" : "Buy Digital US Dollas"}
       </button>
@@ -450,7 +433,7 @@ function TransferForm({ onDone }: { onDone: () => void }) {
           Amount in DUSD
         </label>
         <div className="relative">
-          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-muted">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[16px] font-semibold text-[#979797]">
             $
           </span>
           <input
@@ -461,7 +444,7 @@ function TransferForm({ onDone }: { onDone: () => void }) {
             placeholder="25.00"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
-            className={`${inputClass} pl-8 text-base font-semibold tabular-nums`}
+            className={`${inputClass} pl-8 text-[16px] font-semibold tabular-nums`}
             required
           />
         </div>
@@ -469,7 +452,7 @@ function TransferForm({ onDone }: { onDone: () => void }) {
 
       <div className="space-y-1.5">
         <label htmlFor="transfer-note" className={labelClass}>
-          Note <span className="text-muted/60">(optional)</span>
+          Note <span className="text-[#cacaca]">(optional)</span>
         </label>
         <input
           id="transfer-note"
@@ -489,10 +472,65 @@ function TransferForm({ onDone }: { onDone: () => void }) {
         {pending ? (
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         ) : (
-          <Send className="size-4" aria-hidden="true" />
+          <DesignIcon name="transfer" size={20} color="#ffffff" />
         )}
         {pending ? "Sending…" : "Send Digital US Dollas"}
       </button>
     </form>
+  );
+}
+
+function ReceiveSheet({
+  open,
+  onClose,
+  email,
+}: {
+  open: boolean;
+  onClose: () => void;
+  email: string;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  async function copyEmail() {
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Receive DUSD"
+      description="Share your email so another tester can send you Digital US Dollas."
+    >
+      <div className="flex flex-col items-center text-center">
+        <span className="grid size-20 place-items-center rounded-full bg-[#e6f3ff]">
+          <DesignIcon name="receive" size={40} color="#0890fe" />
+        </span>
+        <p className="mt-4 text-[12px] text-[#979797]">Your USDolla email</p>
+        <p className="mt-1 break-all rounded-[15px] bg-[#faf9ff] px-4 py-3 text-[14px] font-medium text-brand">
+          {email}
+        </p>
+        <button
+          type="button"
+          onClick={copyEmail}
+          className={`${primaryButtonClass} mt-4`}
+        >
+          {copied ? (
+            <Check className="size-4" aria-hidden="true" />
+          ) : (
+            <Copy className="size-4" aria-hidden="true" />
+          )}
+          {copied ? "Email copied" : "Copy email"}
+        </button>
+        <p className="mt-3 text-[10px] leading-relaxed text-[#cacaca]">
+          Sandbox only · transfers are instant and have no fees.
+        </p>
+      </div>
+    </Sheet>
   );
 }

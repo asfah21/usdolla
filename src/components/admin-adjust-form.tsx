@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Scale } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { DesignIcon } from "@/components/design-icon";
 
 import {
   cardClass,
@@ -77,12 +78,12 @@ export function AdminAdjustForm({ users }: AdminAdjustFormProps) {
   return (
     <form onSubmit={handleSubmit} className={cardClass}>
       <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#fff4e0] text-[#d98a00]">
-          <Scale className="size-4" aria-hidden="true" />
+        <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-[#fff4e0] text-[#d98a00]">
+          <DesignIcon name="receipt" size={20} color="#d98a00" />
         </span>
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Manual adjustment</h2>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+          <h2 className="text-[14px] font-semibold text-[#343434]">Manual adjustment</h2>
+          <p className="mt-0.5 text-[12px] leading-relaxed text-[#979797]">
             Credit or debit a tester&apos;s balance. Every change is recorded as an
             ADMIN_ADJUST transaction.
           </p>
@@ -120,12 +121,12 @@ export function AdminAdjustForm({ users }: AdminAdjustFormProps) {
                 type="button"
                 onClick={() => setDirection(option)}
                 aria-pressed={active}
-                className={`h-11 rounded-xl border text-xs font-semibold capitalize transition ${
+                className={`h-11 rounded-[15px] border text-[12px] font-semibold capitalize transition ${
                   active
                     ? option === "credit"
                       ? "border-brand/30 bg-brand-soft text-brand"
                       : "border-pink/30 bg-[#ffe8ee] text-pink"
-                    : "border-border-subtle bg-white text-muted hover:text-foreground"
+                    : "border-[#ececf4] bg-white text-[#979797] hover:text-[#343434]"
                 }`}
               >
                 {option}
@@ -139,7 +140,7 @@ export function AdminAdjustForm({ users }: AdminAdjustFormProps) {
             Amount in USD
           </label>
           <div className="relative">
-            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted">
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[14px] font-semibold text-[#979797]">
               $
             </span>
             <input
@@ -155,7 +156,7 @@ export function AdminAdjustForm({ users }: AdminAdjustFormProps) {
             />
           </div>
           {selected ? (
-            <p className="text-[10px] text-muted">
+            <p className="text-[12px] text-[#979797]">
               Current balance: {selected.balanceLabel}
             </p>
           ) : null}
@@ -195,7 +196,7 @@ export function AdminAdjustForm({ users }: AdminAdjustFormProps) {
         {pending ? (
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         ) : (
-          <Scale className="size-4" aria-hidden="true" />
+          <DesignIcon name="receipt" size={18} color="#ffffff" />
         )}
         {pending ? "Applying…" : "Apply adjustment"}
       </button>

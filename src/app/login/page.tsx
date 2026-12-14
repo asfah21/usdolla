@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 
 import { Brand } from "@/components/brand";
 import { LoginForm } from "@/components/auth-forms";
@@ -12,34 +10,16 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col bg-white">
-      <header className="relative overflow-hidden bg-brand px-6 pb-12 pt-6 text-white">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-14 -top-16 size-48 rounded-full bg-white/10"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-10 top-16 size-32 rounded-full bg-[#8f86ff]/25"
-        />
-
-        <div className="relative flex items-center justify-between">
-          <Link
-            href="/"
-            aria-label="Back to dashboard"
-            className="grid size-9 place-items-center rounded-full bg-white/12 text-white transition hover:bg-white/20"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-          </Link>
-          <Brand tone="light" subtitle="Closed-test wallet" />
-        </div>
-
-        <h1 className="relative mt-6 text-lg font-semibold tracking-tight">Sign in</h1>
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-1 flex-col bg-brand">
+      <header className="px-6 pb-10 pt-[max(1.5rem,env(safe-area-inset-top))] text-white">
+        <Brand tone="light" subtitle="Closed-test wallet" />
       </header>
 
-      <div className="-mt-6 flex-1 rounded-t-[30px] bg-white px-6 pb-10 pt-8">
-        <h2 className="text-2xl font-semibold tracking-tight text-brand">Welcome Back</h2>
-        <p className="mt-1 text-xs font-medium text-[#343434]/75">
+      <div className="relative flex-1 rounded-t-[30px] bg-white px-6 pb-10 pt-6">
+        <h2 className="text-[24px] font-semibold leading-[30px] tracking-tight text-brand">
+          Welcome Back
+        </h2>
+        <p className="mt-1 text-[12px] font-medium text-[#343434]">
           Hello there, sign in to continue
         </p>
 
@@ -50,7 +30,7 @@ export default function LoginPage() {
           alt=""
           priority
           unoptimized
-          className="mx-auto my-7 h-[150px] w-auto"
+          className="mx-auto my-8 h-[165px] w-[213px]"
         />
 
         <LoginForm />
