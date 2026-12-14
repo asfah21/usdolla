@@ -11,9 +11,27 @@ export function normalizeInviteCode(value: string): string {
 
 /**
  * The legacy shared code from `INVITE_CODE` keeps working as a master code so
- * the closed-test demo never locks out. Matching is case-insensitive.
+ * the closed-test demo never locks out. It is opt-in in production.
  */
+export function isMasterInviteAllowed(): boolean {
+  const flag = process.env.ALLOW_MASTER_INVITE;
+
+  if (flag === 'true') {
+    return true;
+  }
+
+  if (flag === 'false') {
+    return false;
+  }
+
+  return process.env.NODE_ENV !== 'production';
+}
+
 export function isMasterInviteCode(value: string): boolean {
+  if (!isMasterInviteAllowed()) {
+    return false;
+  }
+
   const master = (process.env.INVITE_CODE ?? '').trim();
   if (!master) {
     return false;

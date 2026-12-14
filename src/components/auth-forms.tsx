@@ -61,7 +61,7 @@ function PasswordToggle({
   );
 }
 
-export function LoginForm() {
+export function LoginForm({ showDemo = false }: { showDemo?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -169,27 +169,29 @@ export function LoginForm() {
         </Link>
       </p>
 
-      <div className="flex items-center justify-center gap-3 text-[12px] text-[#cacaca]">
-        <span>Demo access</span>
-        <span className="h-3 w-px bg-[#ececf4]" />
-        <button
-          type="button"
-          onClick={() => handleQuickLogin("alex")}
-          disabled={pending !== null}
-          className="font-medium text-brand transition hover:underline disabled:opacity-60"
-        >
-          {pending === "alex" ? "Loading…" : "Alex"}
-        </button>
-        <span className="h-3 w-px bg-[#ececf4]" />
-        <button
-          type="button"
-          onClick={() => handleQuickLogin("admin")}
-          disabled={pending !== null}
-          className="font-medium text-brand transition hover:underline disabled:opacity-60"
-        >
-          {pending === "admin" ? "Loading…" : "Admin"}
-        </button>
-      </div>
+      {showDemo ? (
+        <div className="flex items-center justify-center gap-3 text-[12px] text-[#cacaca]">
+          <span>Demo access</span>
+          <span className="h-3 w-px bg-[#ececf4]" />
+          <button
+            type="button"
+            onClick={() => handleQuickLogin("alex")}
+            disabled={pending !== null}
+            className="font-medium text-brand transition hover:underline disabled:opacity-60"
+          >
+            {pending === "alex" ? "Loading…" : "Alex"}
+          </button>
+          <span className="h-3 w-px bg-[#ececf4]" />
+          <button
+            type="button"
+            onClick={() => handleQuickLogin("admin")}
+            disabled={pending !== null}
+            className="font-medium text-brand transition hover:underline disabled:opacity-60"
+          >
+            {pending === "admin" ? "Loading…" : "Admin"}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

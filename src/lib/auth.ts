@@ -116,6 +116,24 @@ export function isDemoAccount(value: unknown): value is DemoAccount {
   return value === 'alex' || value === 'admin';
 }
 
+/**
+ * Demo login is a closed-test convenience only. It is opt-in in production
+ * and enabled by default in development.
+ */
+export function isDemoLoginAllowed(): boolean {
+  const flag = process.env.ALLOW_DEMO_LOGIN;
+
+  if (flag === 'true') {
+    return true;
+  }
+
+  if (flag === 'false') {
+    return false;
+  }
+
+  return process.env.NODE_ENV !== 'production';
+}
+
 export function demoAccountEmail(account: DemoAccount): string {
   return DEMO_ACCOUNTS[account];
 }

@@ -3,6 +3,7 @@ import Image from "next/image";
 
 import { Brand } from "@/components/brand";
 import { LoginForm } from "@/components/auth-forms";
+import { isDemoLoginAllowed } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Sign in · USDolla",
@@ -33,7 +34,7 @@ export default function LoginPage() {
           className="mx-auto my-8 h-[165px] w-[213px]"
         />
 
-        <LoginForm />
+        <LoginForm showDemo={isDemoLoginAllowed()} />
       </div>
     </main>
   );

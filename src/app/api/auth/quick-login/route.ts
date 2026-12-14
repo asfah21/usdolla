@@ -1,8 +1,17 @@
 import { jsonError } from '@/lib/api';
-import { createSession, demoAccountEmail, isDemoAccount } from '@/lib/auth';
+import {
+  createSession,
+  demoAccountEmail,
+  isDemoAccount,
+  isDemoLoginAllowed,
+} from '@/lib/auth';
 import { getUserByEmail } from '@/lib/dal';
 
 export async function POST(request: Request) {
+  if (!isDemoLoginAllowed()) {
+    return jsonError('Demo login is disabled.', 404);
+  }
+
   let demo: unknown;
 
   try {

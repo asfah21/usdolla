@@ -49,11 +49,14 @@ CREATE DATABASE usdolla_mvp OWNER usdolla;
 cp .env.example .env
 ```
 
-| Variable       | Purpose                                  |
-| -------------- | ---------------------------------------- |
-| `DATABASE_URL` | PostgreSQL connection string             |
-| `JWT_SECRET`   | HS256 signing secret for session cookies |
-| `INVITE_CODE`  | Master invite code (fallback for registration) |
+| Variable              | Purpose                                                  |
+| --------------------- | -------------------------------------------------------- |
+| `DATABASE_URL`        | PostgreSQL connection string                             |
+| `JWT_SECRET`          | HS256 signing secret for session cookies                 |
+| `INVITE_CODE`         | Master invite fallback (leave empty in production)       |
+| `ALLOW_DEMO_LOGIN`    | `true` only for demo/staging; production defaults false  |
+| `ALLOW_MASTER_INVITE` | `true` only for demo/staging; production defaults false  |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | Used by `npm run bootstrap:admin` in production |
 
 ### 3. Install, migrate, seed
 
@@ -75,7 +78,11 @@ Open <http://localhost:3000>.
 | `alex@usdolla.test`  | `password123` | User  | $250.00   |
 | `sarah@usdolla.test` | `password123` | User  | $100.00   |
 
-The login page also has one-click demo buttons for Alex and the admin.
+The login page also has one-click demo buttons for Alex and the admin **in development**.
+In production they are hidden, and `ALLOW_DEMO_LOGIN=false` disables the API too.
+
+`npm run db:seed` refuses to run when `NODE_ENV=production` unless
+`ALLOW_DEMO_SEED=true`; use `npm run bootstrap:admin` for a production admin.
 
 ## Scripts
 
@@ -86,7 +93,22 @@ The login page also has one-click demo buttons for Alex and the admin.
 | `npm run start`         | Serve the production build                   |
 | `npm run lint`          | ESLint                                       |
 | `npm run contract:emit` | Regenerate `prisma/contract.json` + `.d.ts`  |
-| `npm run db:seed`       | Seed demo accounts (idempotent)              |
+| `npm run db:seed`       | Seed demo accounts (dev only, idempotent)    |
+| `npm run bootstrap:admin` | Create the first production admin from env |
+
+## Deploy
+
+The VPS deployment guide (Hetzner + existing `postgres-db` + `nginx-proxy` +
+`app-network` + `usdolla.db-ku.com`) is in [`DEPLOY.md`](./DEPLOY.md).
+
+Docker files:
+
+- `Dockerfile` — multi-stage, Next standalone runner + migrator target
+- `docker-compose.yml` — app + one-off migrate/bootstrap services
+- `.dockerignore`
+
+Production `.env` must set `ALLOW_DEMO_LOGIN=false`,
+`ALLOW_MASTER_INVITE=false`, and an empty `INVITE_CODE`.
 
 ## API
 

@@ -56,20 +56,27 @@ prisma/
   contract.json          # generated (contract emit)
   contract.d.ts          # generated (contract emit)
   db.ts                  # runtime client + contract
-  seed.ts                # seeder idempotent
+  seed.ts                # dev seeder (production guard)
 migrations/              # state/snapshot Prisma 8 (generated oleh db init)
+scripts/
+  bootstrap-admin.ts     # admin pertama untuk production
 src/app/
-  layout.tsx globals.css page.tsx
-  login/page.tsx register/page.tsx admin/page.tsx admin/invites/page.tsx
+  layout.tsx globals.css page.tsx icon.svg
+  login/page.tsx register/page.tsx activity/page.tsx settings/page.tsx
+  card/page.tsx notifications/page.tsx admin/page.tsx admin/invites/page.tsx
   api/auth/login|quick-login|register|logout/route.ts
   api/topup/route.ts api/transfer/route.ts
   api/admin/adjust|users|invites/route.ts
 src/components/
-  brand.tsx site-header.tsx balance-card.tsx transaction-list.tsx
-  wallet-actions.tsx auth-forms.tsx admin-adjust-form.tsx
+  app-header.tsx app-nav.tsx screen-header.tsx back-button.tsx
+  design-icon.tsx balance-card.tsx transaction-list.tsx wallet-actions.tsx
+  auth-forms.tsx sign-out-button.tsx admin-adjust-form.tsx
   admin-create-user-form.tsx admin-create-invite-form.tsx
 src/lib/
-  auth.ts dal.ts money.ts api.ts invites.ts
+  auth.ts dal.ts money.ts api.ts invites.ts history.ts notifications.ts ui.ts
+public/icons/            # 14 SVG hasil ekspor FigCraft
+public/illustrations/    # ilustrasi auth + transfer success
+Dockerfile docker-compose.yml .dockerignore DEPLOY.md
 prisma.config.ts next.config.ts eslint.config.mjs .env.example
 ```
 
@@ -175,8 +182,8 @@ Halaman `/register` → `POST /api/auth/register`.
 
 Sumber kode undangan (dua jalur):
 
-1. **Kode DB** (`InviteCode`) — dibuat admin di `/admin/invites`. Single-use, berlaku 1–24 jam (default 24 jam).
-2. **Master code** (`process.env.INVITE_CODE`, default dev `VIP2026`) — fallback lama untuk demo; tidak single-use dan pencocokannya case-insensitive.
+1. **Kode DB** (`InviteCode`) - dibuat admin di `/admin/invites`. Single-use, berlaku 1-24 jam (default 24 jam).
+2. **Master code** (`process.env.INVITE_CODE`) - fallback demo; hanya aktif jika `ALLOW_MASTER_INVITE=true` (dev default aktif, production default mati). Tidak single-use dan pencocokannya case-insensitive.
 
 Validasi server:
 
@@ -222,7 +229,7 @@ User baru: `isAdmin = false`, `balance = 0`, `inviteCode` diisi kode yang dipaka
 - Error feedback dan loading state; teks `Forgot your password?` di kanan.
 - Footer `Don't have an account? Sign Up` dan **Quick demo access** `Alex` / `Admin`.
 - Redirect setelah login: admin → `/admin`, user → `/`.
-- Quick login memanggil `POST /api/auth/quick-login`; hanya menerima `demo: "alex" | "admin"` (Sarah tidak punya tombol, tetap bisa login manual).
+- Quick login memanggil `POST /api/auth/quick-login`; hanya menerima `demo: "alex" | "admin"` (Sarah tidak punya tombol, tetap bisa login manual). Endpoint dan tombol demo hanya aktif jika `ALLOW_DEMO_LOGIN=true`; production default mati.
 
 ### `/register`
 
@@ -399,7 +406,7 @@ Sudah diterapkan:
 - Kolom `reference` unik / idempotency key untuk mencegah request duplikat (double submit masih mungkin menghasilkan dua transaksi).
 - CSRF token eksplisit (mitigasi saat ini hanya `sameSite=lax` + `httpOnly`).
 - Rate limiting pada login/register/transfer/admin.
-- Quick-login demo aktif di semua environment (by design untuk closed-test, bukan untuk production publik).
+- Quick-login demo dan master invite code dimatikan secara default saat `NODE_ENV=production`; keduanya harus diaktifkan eksplisit lewat env.
 - Audit admin memakai relasi `receiverId`, bukan kolom `adminId` terpisah.
 - Debit admin mengurangi saldo target tanpa mengkredit admin (lihat §10) — konsisten dengan top-up yang juga "mencetak" saldo simulasi.
 - Invite code belum bisa dicabut/diperpanjang dari UI; tidak ada pengiriman email otomatis.
@@ -449,7 +456,11 @@ Perintah DB satu kali: `npx prisma db init --yes` (setelah `contract emit`).
 |---|---|---|
 | `DATABASE_URL` | ya | `postgresql://usdolla:usdolla_dev_2026@localhost:5432/usdolla_mvp?schema=public` |
 | `JWT_SECRET` | ya | string acak panjang (ganti sebelum deploy) |
-| `INVITE_CODE` | ya | `VIP2026` — master code fallback (bukan satu-satunya jalur registrasi) |
+| `INVITE_CODE` | tidak | `VIP2026` untuk dev; kosongkan di production |
+| `ALLOW_DEMO_LOGIN` | tidak | `true` di dev; production default `false` |
+| `ALLOW_MASTER_INVITE` | tidak | `true` di dev; production default `false` |
+| `ALLOW_DEMO_SEED` | tidak | harus `true` untuk menjalankan seed demo saat production |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | tidak | dipakai `npm run bootstrap:admin` |
 
 Tidak ada `AUTH_SECRET`; nama variabel yang dipakai adalah `JWT_SECRET`.
 
@@ -487,6 +498,9 @@ Sudah dijalankan dan lulus:
 - Bell di dashboard selalu `href="/notifications"`; halaman notifikasi user dan admin tampil, badge menghitung notifikasi terbaru.
 - Activity filter `?filter=in` hanya menampilkan transaksi masuk; nav menandai tab `Activity` aktif; balance card besar sudah dihapus dan diganti summary Balance/In/Out.
 - Logout: dialog `Sign out?` muncul, `Cancel` menutup, konfirmasi `Sign out` mengarah ke `/login` dan cookie session hilang.
+- `npm run build` — sukses dengan `output: "standalone"`; `.next/standalone/server.js` terbentuk.
+- Docker/VPS files disiapkan: `Dockerfile` (runner + migrator), `docker-compose.yml` (`app-network` external), `.dockerignore`, `DEPLOY.md`, `scripts/bootstrap-admin.ts`.
+- Production gating: build `login.html` tidak memuat blok “Demo access”; `ALLOW_DEMO_LOGIN`/`ALLOW_MASTER_INVITE` default false saat `NODE_ENV=production`; seed demo menolak jalan di production.
 - Alur UI top-up dan transfer diuji sampai success screen (`Top-up successful!`, `Transfer successful!`), lalu data uji dibersihkan.
 - Data uji dibersihkan; database dikembalikan ke kondisi seed awal (3 user, 0 invite, saldo $1.000 / $250 / $100).
 
@@ -515,8 +529,21 @@ Acceptance yang belum diuji otomatis: double-submit/idempotency (belum ada mekan
 | Proteksi server-side (page & API) | ✅ |
 | Tidak ada tombol utama placeholder | ✅ |
 | Build produksi | ✅ |
+| Docker/VPS deployment files | ✅ |
+| Live deploy `usdolla.db-ku.com` | ⏳ belum dieksekusi di VPS |
 | Dokumentasi menjalankan project (`README.md`) | ✅ |
 
 ## 19. Product Boundary
 
 Tidak ada: uang sungguhan, payment gateway, integrasi rekening bank, penarikan dana, penukaran saldo, atau klaim nilai finansial. Quick demo login dan top-up tanpa sumber dana adalah bagian dari simulasi closed-test.
+
+## 20. Production Deployment (VPS)
+
+Target: Hetzner VPS, domain `usdolla.db-ku.com`, reverse proxy Nginx Proxy Manager (`nginx-proxy`), database container existing `postgres-db`, shared network `app-network`.
+
+- `Dockerfile` multi-stage: `deps` → `builder` → `runner` (Next standalone) dan target `migrator` untuk `prisma db init` + bootstrap admin.
+- `docker-compose.yml`: service `app` (tidak publish port, attach `app-network`) plus service `migrate`/`bootstrap` dengan profile `tools`.
+- `npm run bootstrap:admin`: membuat admin production dari `ADMIN_EMAIL` / `ADMIN_PASSWORD`; bukan seed demo.
+- `npm run db:seed` menolak berjalan saat `NODE_ENV=production` kecuali `ALLOW_DEMO_SEED=true`.
+- Langkah lengkap ada di `DEPLOY.md`.
+- Production env: `ALLOW_DEMO_LOGIN=false`, `ALLOW_MASTER_INVITE=false`, `INVITE_CODE=` kosong.

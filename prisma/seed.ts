@@ -37,6 +37,17 @@ function daysAgo(days: number, hours: number): Date {
 }
 
 async function seed() {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_DEMO_SEED !== "true"
+  ) {
+    console.error(
+      "Refusing to seed demo accounts in production. Use `npm run bootstrap:admin` instead.",
+    );
+    process.exitCode = 1;
+    return;
+  }
+
   const existing = await db.orm.public.User.where({
     email: "admin@usdolla.test",
   }).first();

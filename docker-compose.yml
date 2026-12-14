@@ -1,0 +1,48 @@
+services:
+  app:
+    build:
+      context: .
+      target: runner
+    image: usdolla-app:latest
+    container_name: usdolla-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    networks:
+      - app-network
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/login >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: .
+      target: migrator
+    image: usdolla-migrator:latest
+    env_file:
+      - .env
+    networks:
+      - app-network
+    command: ["npx", "prisma", "db", "init", "--yes"]
+
+  bootstrap:
+    profiles: ["tools"]
+    build:
+      context: .
+      target: migrator
+    image: usdolla-migrator:latest
+    env_file:
+      - .env
+    networks:
+      - app-network
+    command: ["npx", "tsx", "scripts/bootstrap-admin.ts"]
+
+networks:
+  app-network:
+    external: true
