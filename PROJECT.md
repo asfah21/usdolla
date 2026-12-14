@@ -228,7 +228,7 @@ User baru: `isAdmin = false`, `balance = 0`, `inviteCode` diisi kode yang dipaka
 - Placeholder-only fields (`Email`, `Password`) dengan `sr-only` label; input 327×44 radius 15; tombol `Sign in` 44px.
 - Error feedback dan loading state; teks `Forgot your password?` di kanan.
 - Footer `Don't have an account? Sign Up` dan **Quick demo access** `Alex` / `Admin`.
-- Redirect setelah login: admin → `/admin`, user → `/`.
+- Redirect setelah login: semua user (termasuk admin) → `/`. Admin membuka console lewat tile **Admin** atau Settings.
 - Quick login memanggil `POST /api/auth/quick-login`; hanya menerima `demo: "alex" | "admin"` (Sarah tidak punya tombol, tetap bisa login manual). Endpoint dan tombol demo hanya aktif jika `ALLOW_DEMO_LOGIN=true`; production default mati.
 
 ### `/register`

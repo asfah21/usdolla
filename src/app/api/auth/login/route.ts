@@ -25,5 +25,5 @@ export async function POST(request: Request) {
 
   await createSession(user.id);
 
-  return Response.json({ ok: true, redirectTo: user.isAdmin ? '/admin' : '/' });
+  return Response.json({ ok: true, redirectTo: '/' });
 }
