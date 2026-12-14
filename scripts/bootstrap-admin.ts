@@ -8,24 +8,41 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function bootstrap() {
   const email = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
-  const name = (process.env.ADMIN_NAME ?? "USDolla Admin").trim();
   const password = process.env.ADMIN_PASSWORD ?? "";
 
   if (!EMAIL_PATTERN.test(email)) {
     throw new Error("Set ADMIN_EMAIL to a valid email address.");
   }
 
+  if (password.length < 8) {
+    throw new Error("Set ADMIN_PASSWORD to at least 8 characters.");
+  }
+
   if (password.length < 12) {
-    throw new Error("Set ADMIN_PASSWORD to at least 12 characters.");
+    console.warn(
+      "Warning: ADMIN_PASSWORD is shorter than 12 characters; use a longer password on a public deployment.",
+    );
   }
 
   const existing = await db.orm.public.User.where({ email }).first();
-  if (existing) {
-    console.log(`Admin already exists: ${existing.email}`);
-    return;
-  }
+  const name =
+    (process.env.ADMIN_NAME ?? "").trim() ||
+    existing?.name ||
+    "USDolla Admin";
 
   const passwordHash = await bcrypt.hash(password, 12);
+
+  if (existing) {
+    await db.orm.public.User.where({ id: existing.id }).update({
+      name,
+      passwordHash,
+      isAdmin: true,
+    });
+
+    console.log("Admin credentials updated:");
+    console.log(`  ${email} / ${name}`);
+    return;
+  }
 
   const admin = await db.orm.public.User.create({
     email,
