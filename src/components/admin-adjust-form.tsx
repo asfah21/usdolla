@@ -1,0 +1,192 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2, Scale } from "lucide-react";
+
+const inputClass =
+  "w-full rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted/70 focus:border-emerald/60 focus:ring-2 focus:ring-emerald/20";
+
+const labelClass = "block text-xs font-medium text-muted";
+
+export type AdminUserOption = {
+  id: string;
+  name: string;
+  email: string;
+  balanceLabel: string;
+};
+
+type AdminAdjustFormProps = {
+  users: AdminUserOption[];
+};
+
+export function AdminAdjustForm({ users }: AdminAdjustFormProps) {
+  const router = useRouter();
+  const [userId, setUserId] = useState(users[0]?.id ?? "");
+  const [direction, setDirection] = useState<"credit" | "debit">("credit");
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const response = await fetch("/api/admin/adjust", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, direction, amount, note }),
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { error?: string; balance?: string }
+        | null;
+
+      if (!response.ok) {
+        setPending(false);
+        setError(data?.error ?? "Adjustment failed.");
+        return;
+      }
+
+      const target = users.find((user) => user.id === userId);
+      setPending(false);
+      setSuccess(
+        `${direction === "credit" ? "Credited" : "Debited"} ${target?.email ?? "user"} · new balance ${
+          data?.balance ? `$${data.balance}` : "updated"
+        }`,
+      );
+      setAmount("");
+      setNote("");
+      router.refresh();
+    } catch {
+      setPending(false);
+      setError("Network error. Please try again.");
+    }
+  }
+
+  const selected = users.find((user) => user.id === userId);
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-4 rounded-2xl border border-border-subtle bg-surface p-4"
+    >
+      <div>
+        <h2 className="text-sm font-semibold text-foreground">Manual adjustment</h2>
+        <p className="mt-0.5 text-xs text-muted">
+          Credit or debit a tester&apos;s balance. Every change is recorded as an ADMIN_ADJUST
+          transaction.
+        </p>
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor="adjust-user" className={labelClass}>
+          User
+        </label>
+        <select
+          id="adjust-user"
+          name="userId"
+          value={userId}
+          onChange={(event) => setUserId(event.target.value)}
+          className={inputClass}
+          required
+        >
+          {users.map((user) => (
+            <option key={user.id} value={user.id}>
+              {user.name} · {user.email} ({user.balanceLabel})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        {(["credit", "debit"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => setDirection(option)}
+            aria-pressed={direction === option}
+            className={`rounded-xl border px-3 py-2 text-sm font-medium capitalize transition ${
+              direction === option
+                ? "border-emerald/50 bg-emerald/15 text-emerald"
+                : "border-border-subtle bg-background text-muted hover:text-foreground"
+            }`}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor="adjust-amount" className={labelClass}>
+          Amount in USD
+        </label>
+        <div className="relative">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">
+            $
+          </span>
+          <input
+            id="adjust-amount"
+            name="amount"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="50.00"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            className={`${inputClass} pl-7 font-mono`}
+            required
+          />
+        </div>
+        {selected ? (
+          <p className="text-[11px] text-muted">Current balance: {selected.balanceLabel}</p>
+        ) : null}
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor="adjust-note" className={labelClass}>
+          Reason
+        </label>
+        <input
+          id="adjust-note"
+          name="note"
+          type="text"
+          maxLength={140}
+          placeholder="Bug bounty credit"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          className={inputClass}
+          required
+        />
+      </div>
+
+      {error ? (
+        <p role="alert" className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+          {error}
+        </p>
+      ) : null}
+
+      {success ? (
+        <p role="status" className="rounded-lg bg-emerald/10 px-3 py-2 text-xs text-emerald">
+          {success}
+        </p>
+      ) : null}
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald px-4 py-2.5 text-sm font-semibold text-emerald-950 transition hover:bg-emerald/90 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {pending ? (
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <Scale className="size-4" aria-hidden="true" />
+        )}
+        {pending ? "Applying…" : "Apply adjustment"}
+      </button>
+    </form>
+  );
+}

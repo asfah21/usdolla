@@ -1,0 +1,41 @@
+// use prisma-8
+
+enum TxType {
+  @@type("pg/text@1")
+
+  TOPUP        = "TOPUP"
+  TRANSFER     = "TRANSFER"
+  ADMIN_ADJUST = "ADMIN_ADJUST"
+}
+
+model User {
+  id           String   @id @onCreate(uuid(7))
+  email        String   @unique
+  name         String
+  passwordHash String
+  balance      Decimal(precision: 15, scale: 2) @default(0)
+  isAdmin      Boolean  @default(false)
+  inviteCode   String?
+  createdAt    DateTime @default(now())
+
+  sentTransactions     Transaction[] @relation("Sender")
+  receivedTransactions Transaction[] @relation("Receiver")
+
+  @@index([createdAt])
+}
+
+model Transaction {
+  id         String   @id @onCreate(uuid(7))
+  senderId   String?
+  receiverId String
+  type       TxType
+  amount     Decimal(precision: 15, scale: 2)
+  note       String?
+  createdAt  DateTime @default(now())
+
+  sender   User? @relation("Sender", fields: [senderId], references: [id], onDelete: SetNull)
+  receiver User  @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId, createdAt])
+  @@index([receiverId, createdAt])
+}

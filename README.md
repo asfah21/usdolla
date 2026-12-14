@@ -1,36 +1,103 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# USDolla — closed-test Digital US Dollar wallet
 
-## Getting Started
+A mobile-first sandbox wallet built for a closed beta. Buy Digital US Dollas
+(1 DUSD = $1), send them peer-to-peer, and track every movement. Admins can
+inspect all testers and adjust balances manually.
 
-First, run the development server:
+> Sandbox only: no real money, no payment rails, invite-only registration.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Stack
+
+- **Next.js 16** App Router with Cache Components / PPR (`cacheComponents: true`)
+- **Tailwind CSS 4** with a dark emerald theme
+- **Prisma 8** contract-first (`prisma/contract.prisma` → `prisma/contract.json` / `.d.ts`)
+- **PostgreSQL 15** via `@prisma/orm-postgres`
+- **Auth** JWT (`jose`) in an HTTP-only `session` cookie, passwords hashed with `bcryptjs`
+
+## Features
+
+- Invite-only registration (`INVITE_CODE`, default `VIP2026`)
+- Email + password login plus one-click demo logins
+- Balance card: “Digital US Dolla Balance ($1 = 1 DUSD)”
+- Top-up from $1.00 to $10,000.00 per operation
+- P2P transfer by recipient email with an optional note
+- Atomic transfers: `SELECT ... FOR UPDATE` row locks, no overdraft, sender ≠ receiver
+- Transaction history with green incoming / red outgoing amounts and counterparties
+- Admin console: all accounts, balances, and Credit/Debit adjustments recorded as `ADMIN_ADJUST`
+
+## Getting started
+
+### 1. Database
+
+```sql
+CREATE ROLE usdolla LOGIN PASSWORD 'usdolla_dev_2026';
+CREATE DATABASE usdolla_mvp OWNER usdolla;
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Environment
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cp .env.example .env
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable       | Purpose                                  |
+| -------------- | ---------------------------------------- |
+| `DATABASE_URL` | PostgreSQL connection string             |
+| `JWT_SECRET`   | HS256 signing secret for session cookies |
+| `INVITE_CODE`  | Required code for registration           |
 
-## Learn More
+### 3. Install, migrate, seed
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+npx prisma contract emit   # generate prisma/contract.json + contract.d.ts
+npx prisma db init --yes   # apply the contract to the database
+npm run db:seed            # demo users + 3 transactions
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open <http://localhost:3000>.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Demo accounts
 
-## Deploy on Vercel
+| Email                | Password      | Role  | Balance   |
+| -------------------- | ------------- | ----- | --------- |
+| `admin@usdolla.test` | `password123` | Admin | $1,000.00 |
+| `alex@usdolla.test`  | `password123` | User  | $250.00   |
+| `sarah@usdolla.test` | `password123` | User  | $100.00   |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The login page also has one-click demo buttons for Alex and the admin.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Scripts
+
+| Script                  | Description                                  |
+| ----------------------- | -------------------------------------------- |
+| `npm run dev`           | Start the dev server                         |
+| `npm run build`         | Emit the contract, then production build     |
+| `npm run start`         | Serve the production build                   |
+| `npm run lint`          | ESLint                                       |
+| `npm run contract:emit` | Regenerate `prisma/contract.json` + `.d.ts`  |
+| `npm run db:seed`       | Seed demo accounts (idempotent)              |
+
+## API
+
+| Route                    | Method | Notes                                              |
+| ------------------------ | ------ | -------------------------------------------------- |
+| `/api/auth/login`        | POST   | `{ email, password }`                              |
+| `/api/auth/quick-login`  | POST   | `{ demo: "alex" \| "admin" }`                      |
+| `/api/auth/register`     | POST   | `{ name, email, password, inviteCode }`            |
+| `/api/auth/logout`       | POST   | Clears the session cookie                          |
+| `/api/topup`             | POST   | `{ amount }` — $1–$10,000                           |
+| `/api/transfer`          | POST   | `{ email, amount, note? }` — atomic, no overdraft   |
+| `/api/admin/adjust`      | POST   | `{ userId, direction, amount, note }` — admin only |
+
+## Implementation notes
+
+- Prisma 8 returns `numeric` columns (balances, amounts) as **strings**. All money
+  math is done in integer cents (`src/lib/money.ts`) to avoid float errors.
+- `prisma/contract.prisma` is the source of truth; `contract.json` and
+  `contract.d.ts` are generated and imported by `prisma/db.ts`.
+- With Cache Components enabled, pages read cookies inside `<Suspense>` so the
+  static shell can prerender; mutations call `router.refresh()` to re-stream data.
+- Debit adjustments are recorded with the acting admin as receiver so every ledger
+  entry has a counterparty.
