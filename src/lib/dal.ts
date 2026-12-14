@@ -25,6 +25,12 @@ export type AdminUserRow = {
   createdAt: Date;
 };
 
+export type TransferRecipient = {
+  id: string;
+  name: string;
+  email: string;
+};
+
 const HISTORY_LIMIT = 25;
 
 function toTxType(value: string): TxType {
@@ -104,6 +110,29 @@ export async function listUsersForAdmin(): Promise<AdminUserRow[]> {
     balanceCents: decimalToCents(String(user.balance)),
     createdAt: user.createdAt,
   }));
+}
+
+export async function listTransferRecipients(
+  userId: string,
+  query = '',
+): Promise<TransferRecipient[]> {
+  const users = await db.orm.public.User.orderBy((user) => user.createdAt.asc()).all();
+  const needle = query.trim().toLowerCase();
+
+  return users
+    .filter((user) => user.id !== userId)
+    .filter((user) => {
+      if (!needle) {
+        return true;
+      }
+
+      return (
+        user.name.toLowerCase().includes(needle) ||
+        user.email.toLowerCase().includes(needle)
+      );
+    })
+    .slice(0, 12)
+    .map((user) => ({ id: user.id, name: user.name, email: user.email }));
 }
 
 export type InviteStatus = 'active' | 'used' | 'expired';

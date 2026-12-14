@@ -21,7 +21,7 @@ inspect all testers and adjust balances manually.
 - Email + password login plus one-click demo logins
 - Balance card: “Digital US Dolla Balance ($1 = 1 DUSD)”
 - Top-up from $1.00 to $10,000.00 per operation
-- P2P transfer by recipient email with an optional note
+- P2P transfer by searchable recipient picker (name or email) with an optional note
 - Atomic transfers: `SELECT ... FOR UPDATE` row locks, no overdraft, sender ≠ receiver
 - Grouped transaction history (Today / Yesterday / date) with the kit’s coloured icons
 - Dedicated **Activity** page with All / In / Out filters and a compact Balance/In/Out summary
@@ -119,7 +119,8 @@ Production `.env` must set `ALLOW_DEMO_LOGIN=false`,
 | `/api/auth/register`     | POST   | `{ name, email, password, inviteCode }`            |
 | `/api/auth/logout`       | POST   | Clears the session cookie                          |
 | `/api/topup`             | POST   | `{ amount }` — $1–$10,000                           |
-| `/api/transfer`          | POST   | `{ email, amount, note? }` — atomic, no overdraft   |
+| `/api/transfer`          | POST   | `{ email, amount, note? }` - atomic, no overdraft   |
+| `/api/transfer/recipients` | GET  | `?q=` - search testers (authenticated)              |
 | `/api/admin/adjust`      | POST   | `{ userId, direction, amount, note }` — admin only |
 | `/api/admin/users`       | POST   | `{ name, email, password, isAdmin? }` — admin only |
 | `/api/admin/invites`     | POST   | `{ code?, durationHours?, note? }` — admin only    |

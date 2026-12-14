@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import Image from "next/image";
@@ -385,6 +386,241 @@ function TransferSheet({ open, onClose }: { open: boolean; onClose: () => void }
   );
 }
 
+type Recipient = {
+  id: string;
+  name: string;
+  email: string;
+};
+
+function recipientInitials(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .map((part) => part.charAt(0))
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "?"
+  );
+}
+
+function RecipientPicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const listId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [recipients, setRecipients] = useState<Recipient[]>([]);
+  const [highlight, setHighlight] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    function onPointerDown(event: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, []);
+
+  async function loadRecipients() {
+    if (loaded || loading) {
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/transfer/recipients", {
+        headers: { Accept: "application/json" },
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { recipients?: Recipient[]; error?: string }
+        | null;
+
+      if (!response.ok) {
+        setError(data?.error ?? "Could not load testers.");
+        return;
+      }
+
+      setRecipients(data?.recipients ?? []);
+      setLoaded(true);
+    } catch {
+      setError("Network error. You can still type an email.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const needle = value.trim().toLowerCase();
+  const filtered = needle
+    ? recipients.filter(
+        (recipient) =>
+          recipient.name.toLowerCase().includes(needle) ||
+          recipient.email.toLowerCase().includes(needle),
+      )
+    : recipients;
+
+  function selectRecipient(recipient: Recipient) {
+    onChange(recipient.email);
+    setOpen(false);
+    inputRef.current?.focus();
+  }
+
+  function handleChange(next: string) {
+    onChange(next);
+    setHighlight(0);
+    setOpen(true);
+
+    if (!loaded) {
+      void loadRecipients();
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setOpen(true);
+      if (!loaded) {
+        void loadRecipients();
+      }
+      setHighlight((current) =>
+        Math.min(current + 1, Math.max(filtered.length - 1, 0)),
+      );
+      return;
+    }
+
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setHighlight((current) => Math.max(current - 1, 0));
+      return;
+    }
+
+    if (event.key === "Enter" && open && filtered[highlight]) {
+      event.preventDefault();
+      selectRecipient(filtered[highlight]);
+      return;
+    }
+
+    if (event.key === "Escape" && open) {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+    }
+  }
+
+  return (
+    <div ref={rootRef} className="relative z-30">
+      <input
+        ref={inputRef}
+        id="transfer-email"
+        name="email"
+        type="email"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-haspopup="listbox"
+        aria-autocomplete="list"
+        aria-activedescendant={
+          open && filtered[highlight]
+            ? `${listId}-${filtered[highlight].id}`
+            : undefined
+        }
+        autoComplete="off"
+        placeholder="Search name or email"
+        value={value}
+        onChange={(event) => handleChange(event.target.value)}
+        onFocus={() => {
+          setOpen(true);
+          void loadRecipients();
+        }}
+        onClick={() => {
+          setOpen(true);
+          void loadRecipients();
+        }}
+        onKeyDown={handleKeyDown}
+        className={`${inputClass} pr-10`}
+        required
+      />
+
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
+        {loading ? (
+          <Loader2 className="size-4 animate-spin text-[#898989]" aria-hidden="true" />
+        ) : (
+          <DesignIcon
+            name="back"
+            size={16}
+            color="#898989"
+            className="-rotate-90"
+          />
+        )}
+      </span>
+
+      {open ? (
+        <div className="absolute inset-x-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-[15px] border border-[#ececf4] bg-white shadow-[0_20px_50px_-20px_rgba(23,23,43,0.35)]">
+          {loading ? (
+            <p className="px-4 py-3 text-[12px] text-[#979797]">Finding testers…</p>
+          ) : error ? (
+            <p className="px-4 py-3 text-[12px] text-[#c81e43]">{error}</p>
+          ) : filtered.length === 0 ? (
+            <p className="px-4 py-3 text-[12px] text-[#979797]">
+              No tester matches. You can still type the email manually.
+            </p>
+          ) : (
+            <ul
+              id={listId}
+              role="listbox"
+              className="max-h-[13rem] overflow-y-auto py-1"
+            >
+              {filtered.map((recipient, index) => (
+                <li
+                  key={recipient.id}
+                  id={`${listId}-${recipient.id}`}
+                  role="option"
+                  aria-selected={index === highlight}
+                >
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => setHighlight(index)}
+                    onClick={() => selectRecipient(recipient)}
+                    className={`flex w-full items-center gap-3 px-3 py-2 text-left transition ${
+                      index === highlight ? "bg-[#faf9ff]" : "bg-white"
+                    }`}
+                  >
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-[10px] font-semibold text-brand">
+                      {recipientInitials(recipient.name)}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[12px] font-medium text-[#343434]">
+                        {recipient.name}
+                      </span>
+                      <span className="block truncate text-[10px] text-[#979797]">
+                        {recipient.email}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function TransferForm({ onDone }: { onDone: () => void }) {
   const [email, setEmail] = useState("");
   const [amount, setAmount] = useState("");
@@ -413,19 +649,12 @@ function TransferForm({ onDone }: { onDone: () => void }) {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-1.5">
         <label htmlFor="transfer-email" className={labelClass}>
-          Recipient email
+          Recipient
         </label>
-        <input
-          id="transfer-email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder="sarah@usdolla.test"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          className={inputClass}
-          required
-        />
+        <RecipientPicker value={email} onChange={setEmail} />
+        <p className="text-[10px] text-[#cacaca]">
+          Search a tester by name or type their email.
+        </p>
       </div>
 
       <div className="space-y-1.5">

@@ -247,7 +247,7 @@ User baru: `isAdmin = false`, `balance = 0`, `inviteCode` diisi kode yang dipaka
   - Admin: tambah `Admin` dan `Invites`.
 - `Buy DUSD`, `Send`, dan `Receive` membuka **bottom sheet** native `<dialog>` (handle, judul 20, backdrop blur; tutup via X/Escape/klik backdrop). `Receive` menampilkan email user + tombol copy.
 - Top-up modal: input nominal + preset **$25 / $100 / $500**, info batas $1–$10.000.
-- Transfer modal: email penerima, nominal, catatan opsional (maks 140).
+- Transfer modal: **searchable recipient picker** (cari nama/email, bisa ketik email manual), nominal, catatan opsional (maks 140).
 - Setelah sukses, sheet berganti ke **success screen** dengan ilustrasi, judul, ringkasan nominal/penerima, dan tombol `Done`.
 - **Recent activity**: 3 transaksi terbaru + link `See all` ke `/activity`.
 - **Transaction rows**: icon kotak berwarna 40px, judul 14 Medium, subtitle 12, nominal 14 SemiBold (`+` brand, `−` pink), label hari `12 SemiBold #979797`.
@@ -322,6 +322,7 @@ Semua endpoint memakai JSON dan mengembalikan `{ error: string }` saat gagal.
 | `POST /api/auth/logout` | — | `303 → /login` (cookie dihapus) | — |
 | `POST /api/topup` | `{ amount }` | `200 { ok, balance }` | 401, 400 di luar $1–$10.000, 500 |
 | `POST /api/transfer` | `{ email, amount, note? }` | `200 { ok, balance }` | 401, 400 email/nominal/self, 404 penerima, 422 saldo kurang, 500 |
+| `GET /api/transfer/recipients` | `?q=` (opsional) | `200 { recipients }` | 401 |
 | `POST /api/admin/adjust` | `{ userId, direction: "credit"\|"debit", amount, note }` | `200 { ok, balance }` | 401, 403, 400 payload/nominal/alasan, 404 user, 422 saldo jadi negatif, 500 |
 | `POST /api/admin/users` | `{ name, email, password, isAdmin? }` | `201 { ok, user }` | 400, 401, 403, 409 duplikat, 500 |
 | `POST /api/admin/invites` | `{ code?, durationHours?, note? }` | `201 { ok, invite: { code, expiresAt, durationHours } }` | 400 durasi/kode, 401, 403, 409 duplikat/reserved, 500 |
@@ -494,6 +495,7 @@ Sudah dijalankan dan lulus:
 - UI redesign diverifikasi dengan screenshot headless Edge pada viewport **375×812** (DPR 2) untuk `/login`, `/register`, dashboard user/admin, `/activity`, `/notifications`, `/settings`, `/card`, `/admin`, `/admin/invites`; semua memakai sheet putih `Rectangle 33` dan tidak ada horizontal overflow.
 - Icon asli hasil ekspor FigCraft (14 SVG di `public/icons/`) dicek render-nya di tile, nav, bell, back, dan eye; font Poppins memakai skala 24/20/16/14/12.
 - Login lewat form asli berhasil (Sarah → `/`, greeting tampil); tile `Send` di dashboard membuka sheet, close membersihkan query, dan membuka lagi berhasil.
+- Recipient picker transfer diuji: fokus field memuat `Alex Admin` + `Sarah Chen`, pencarian `sarah` menyisakan satu hasil, klik hasil mengisi email dan menutup dropdown; submit transfer tetap sukses.
 - Back button memakai history: Home → Settings → back = Home; Home → Card → back = Home (bukan hard-code Settings); direct load `/settings` → back fallback ke `/`.
 - Bell di dashboard selalu `href="/notifications"`; halaman notifikasi user dan admin tampil, badge menghitung notifikasi terbaru.
 - Activity filter `?filter=in` hanya menampilkan transaksi masuk; nav menandai tab `Activity` aktif; balance card besar sudah dihapus dan diganti summary Balance/In/Out.
