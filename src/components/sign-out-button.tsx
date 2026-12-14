@@ -23,6 +23,19 @@ export function SignOutButton() {
     }
   }, [open]);
 
+  useEffect(() => {
+    function handlePageHide() {
+      setOpen(false);
+      const dialog = dialogRef.current;
+      if (dialog?.open) {
+        dialog.close();
+      }
+    }
+
+    window.addEventListener("pagehide", handlePageHide);
+    return () => window.removeEventListener("pagehide", handlePageHide);
+  }, []);
+
   return (
     <>
       <button
@@ -66,7 +79,17 @@ export function SignOutButton() {
           >
             Cancel
           </button>
-          <form action="/api/auth/logout" method="post">
+          <form
+            action="/api/auth/logout"
+            method="post"
+            onSubmit={() => {
+              setOpen(false);
+              const dialog = dialogRef.current;
+              if (dialog?.open) {
+                dialog.close();
+              }
+            }}
+          >
             <button
               type="submit"
               className="inline-flex h-11 w-full items-center justify-center rounded-[15px] bg-pink text-[14px] font-semibold text-white transition hover:bg-[#e9355a]"

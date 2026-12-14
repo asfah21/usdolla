@@ -500,6 +500,7 @@ Sudah dijalankan dan lulus:
 - Bell di dashboard selalu `href="/notifications"`; halaman notifikasi user dan admin tampil, badge menghitung notifikasi terbaru.
 - Activity filter `?filter=in` hanya menampilkan transaksi masuk; nav menandai tab `Activity` aktif; balance card besar sudah dihapus dan diganti summary Balance/In/Out.
 - Logout: dialog `Sign out?` muncul, `Cancel` menutup, konfirmasi `Sign out` mengarah ke `/login` dan cookie session hilang.
+- Setelah logout lalu menekan Back, browser tidak menampilkan lagi halaman Settings/dialog lama: `PageShowGuard` memaksa reload saat halaman dipulihkan dari bfcache, dan server mengarahkan kembali ke `/login`.
 - `npm run build` — sukses dengan `output: "standalone"`; `.next/standalone/server.js` terbentuk.
 - Docker/VPS files disiapkan: `Dockerfile` (runner + migrator), `docker-compose.yml` (`app-network` external), `.dockerignore`, `DEPLOY.md`, `scripts/bootstrap-admin.ts`.
 - Production gating: build `login.html` tidak memuat blok “Demo access”; `ALLOW_DEMO_LOGIN`/`ALLOW_MASTER_INVITE` default false saat `NODE_ENV=production`; seed demo menolak jalan di production.
