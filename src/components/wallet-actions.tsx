@@ -8,13 +8,29 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowDownToLine,
   Loader2,
+  Plus,
+  ReceiptText,
   Send,
+  ShieldCheck,
+  Ticket,
   X,
+  type LucideIcon,
 } from "lucide-react";
+
+import { formatCents, parseAmountToCents } from "@/lib/money";
+import {
+  chipClass,
+  errorBannerClass,
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+} from "@/lib/ui";
 
 type SheetProps = {
   open: boolean;
@@ -41,49 +57,60 @@ function Sheet({ open, onClose, title, description, children }: SheetProps) {
     }
   }, [open]);
 
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
   return (
     <dialog
       ref={dialogRef}
-      onClose={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onClick={(event) => {
         if (event.target === dialogRef.current) {
           onClose();
         }
       }}
       aria-labelledby={titleId}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-3xl border border-border-subtle bg-surface p-0 text-foreground shadow-2xl"
+      className="fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border-0 bg-white p-0 text-foreground shadow-[0_-30px_80px_-30px_rgba(21,17,92,0.5)]"
     >
-      <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-5 py-4">
-        <div>
-          <h2 id={titleId} className="text-base font-semibold">
-            {title}
-          </h2>
-          <p className="mt-0.5 text-xs text-muted">{description}</p>
+      <div className="px-6 pb-1 pt-3">
+        <div aria-hidden="true" className="mx-auto h-1.5 w-12 rounded-full bg-[#e7e6f1]" />
+        <div className="mt-4 flex items-start justify-between gap-3">
+          <div>
+            <h2 id={titleId} className="text-lg font-semibold tracking-tight text-brand">
+              {title}
+            </h2>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted">{description}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-[#f4f3fa] text-muted transition hover:text-foreground"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border-subtle text-muted transition hover:text-foreground"
-        >
-          <X className="size-4" aria-hidden="true" />
-        </button>
       </div>
-      <div className="px-5 py-4">{children}</div>
+
+      <div className="px-6 pb-7 pt-4">{children}</div>
     </dialog>
   );
 }
 
-const inputClass =
-  "w-full rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted/70 focus:border-emerald/60 focus:ring-2 focus:ring-emerald/20";
-
-const labelClass = "block text-xs font-medium text-muted";
-
-const primaryButtonClass =
-  "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald px-4 py-2.5 text-sm font-semibold text-emerald-950 transition hover:bg-emerald/90 disabled:cursor-not-allowed disabled:opacity-60";
-
-const chipClass =
-  "rounded-full border border-border-subtle bg-background px-3 py-1 text-xs font-medium text-muted transition hover:border-emerald/40 hover:text-emerald";
+type ActionResponse = { balance?: string } | null;
 
 type AsyncState = {
   pending: boolean;
@@ -94,7 +121,11 @@ function useWalletAction() {
   const router = useRouter();
   const [state, setState] = useState<AsyncState>({ pending: false, error: null });
 
-  async function run(endpoint: string, payload: Record<string, unknown>, onSuccess: () => void) {
+  async function run(
+    endpoint: string,
+    payload: Record<string, unknown>,
+    onSuccess: (data: ActionResponse) => void,
+  ) {
     setState({ pending: true, error: null });
 
     try {
@@ -104,7 +135,7 @@ function useWalletAction() {
         body: JSON.stringify(payload),
       });
       const data = (await response.json().catch(() => null)) as
-        | { error?: string }
+        | { error?: string; balance?: string }
         | null;
 
       if (!response.ok) {
@@ -113,7 +144,7 @@ function useWalletAction() {
       }
 
       setState({ pending: false, error: null });
-      onSuccess();
+      onSuccess(data);
       router.refresh();
     } catch {
       setState({ pending: false, error: "Network error. Please try again." });
@@ -129,44 +160,148 @@ function ErrorText({ message }: { message: string | null }) {
   }
 
   return (
-    <p role="alert" className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+    <p role="alert" className={errorBannerClass}>
       {message}
     </p>
   );
 }
 
-export function WalletActions() {
-  const [openSheet, setOpenSheet] = useState<"buy" | "send" | null>(null);
+function SuccessView({
+  title,
+  message,
+  onDone,
+}: {
+  title: string;
+  message: string;
+  onDone: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center pb-2 text-center">
+      <Image
+        src="/illustrations/transfer-success.svg"
+        width={342}
+        height={188}
+        alt=""
+        unoptimized
+        className="h-[150px] w-auto"
+      />
+      <h3 className="mt-2 text-xl font-semibold tracking-tight text-brand">{title}</h3>
+      <p className="mt-1.5 max-w-[17rem] text-[11px] leading-relaxed text-muted">{message}</p>
+      <button type="button" onClick={onDone} className={`${primaryButtonClass} mt-6`}>
+        Done
+      </button>
+    </div>
+  );
+}
+
+type Tile = {
+  label: string;
+  icon: LucideIcon;
+  tint: string;
+  sheet?: "buy" | "send";
+  href?: string;
+};
+
+const TILE_CLASS =
+  "group flex flex-col items-center gap-2.5 rounded-[18px] border border-border-subtle/70 bg-white px-2 py-4 shadow-[0_16px_36px_-32px_rgba(23,23,43,0.65)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-30px_rgba(23,23,43,0.5)] active:scale-[0.98]";
+
+export function WalletActions({
+  isAdmin = false,
+  initialAction,
+}: {
+  isAdmin?: boolean;
+  initialAction?: "buy" | "send";
+}) {
+  const router = useRouter();
+  const [openSheet, setOpenSheet] = useState<"buy" | "send" | null>(
+    initialAction ?? null,
+  );
+
+  function closeSheet() {
+    setOpenSheet(null);
+    if (initialAction) {
+      router.replace("/");
+    }
+  }
+
+  const tiles: Tile[] = [
+    {
+      label: "Buy DUSD",
+      icon: Plus,
+      tint: "bg-brand-soft text-brand",
+      sheet: "buy",
+    },
+    {
+      label: "Send",
+      icon: Send,
+      tint: "bg-[#ffe8ee] text-pink",
+      sheet: "send",
+    },
+    {
+      label: "Activity",
+      icon: ReceiptText,
+      tint: "bg-[#e6f3ff] text-blue",
+      href: "#history",
+    },
+    ...(isAdmin
+      ? [
+          {
+            label: "Admin",
+            icon: ShieldCheck,
+            tint: "bg-[#fff4e0] text-[#d98a00]",
+            href: "/admin",
+          },
+          {
+            label: "Invites",
+            icon: Ticket,
+            tint: "bg-[#e4faf5] text-[#0f9e84]",
+            href: "/admin/invites",
+          },
+        ]
+      : []),
+  ];
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => setOpenSheet("buy")}
-          className="flex items-center justify-center gap-2 rounded-2xl bg-emerald px-4 py-3 text-sm font-semibold text-emerald-950 transition hover:bg-emerald/90"
-        >
-          <ArrowDownToLine className="size-4" aria-hidden="true" />
-          Buy DUSD
-        </button>
-        <button
-          type="button"
-          onClick={() => setOpenSheet("send")}
-          className="flex items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-4 py-3 text-sm font-semibold text-foreground transition hover:border-emerald/40"
-        >
-          <Send className="size-4" aria-hidden="true" />
-          Send P2P
-        </button>
+      <div className="grid grid-cols-3 gap-3">
+        {tiles.map((tile) => {
+          const Icon = tile.icon;
+          const content = (
+            <>
+              <span
+                className={`grid size-11 place-items-center rounded-[14px] ${tile.tint}`}
+              >
+                <Icon className="size-5" aria-hidden="true" />
+              </span>
+              <span className="text-[10px] font-semibold text-[#565674]">
+                {tile.label}
+              </span>
+            </>
+          );
+
+          if (tile.sheet) {
+            return (
+              <button
+                key={tile.label}
+                type="button"
+                onClick={() => setOpenSheet(tile.sheet ?? null)}
+                className={TILE_CLASS}
+              >
+                {content}
+              </button>
+            );
+          }
+
+          return (
+            <Link key={tile.label} href={tile.href ?? "/"} className={TILE_CLASS}>
+              {content}
+            </Link>
+          );
+        })}
       </div>
 
-      <TopupSheet
-        open={openSheet === "buy"}
-        onClose={() => setOpenSheet(null)}
-      />
-      <TransferSheet
-        open={openSheet === "send"}
-        onClose={() => setOpenSheet(null)}
-      />
+      <TopupSheet open={openSheet === "buy"} onClose={closeSheet} />
+      <TransferSheet open={openSheet === "send"} onClose={closeSheet} />
     </>
   );
 }
@@ -186,11 +321,21 @@ function TopupSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 
 function TopupForm({ onDone }: { onDone: () => void }) {
   const [amount, setAmount] = useState("");
+  const [success, setSuccess] = useState<string | null>(null);
   const { pending, error, run } = useWalletAction();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await run("/api/topup", { amount }, onDone);
+    const cents = parseAmountToCents(amount);
+    const label = cents ? formatCents(cents) : `$${amount}`;
+
+    await run("/api/topup", { amount }, () => {
+      setSuccess(`You added ${label} to your Digital US Dolla balance.`);
+    });
+  }
+
+  if (success) {
+    return <SuccessView title="Top-up successful!" message={success} onDone={onDone} />;
   }
 
   return (
@@ -200,7 +345,7 @@ function TopupForm({ onDone }: { onDone: () => void }) {
           Amount in USD
         </label>
         <div className="relative">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-muted">
             $
           </span>
           <input
@@ -211,7 +356,7 @@ function TopupForm({ onDone }: { onDone: () => void }) {
             placeholder="100.00"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
-            className={`${inputClass} pl-7 font-mono`}
+            className={`${inputClass} pl-8 text-base font-semibold tabular-nums`}
             required
           />
         </div>
@@ -261,80 +406,93 @@ function TransferForm({ onDone }: { onDone: () => void }) {
   const [email, setEmail] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [success, setSuccess] = useState<string | null>(null);
   const { pending, error, run } = useWalletAction();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await run("/api/transfer", { email, amount, note }, onDone);
+    const cents = parseAmountToCents(amount);
+    const label = cents ? formatCents(cents) : `$${amount}`;
+    const recipient = email.trim();
+
+    await run("/api/transfer", { email, amount, note }, () => {
+      setSuccess(`You have successfully transferred ${label} to ${recipient}.`);
+    });
+  }
+
+  if (success) {
+    return (
+      <SuccessView title="Transfer successful!" message={success} onDone={onDone} />
+    );
   }
 
   return (
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor="transfer-email" className={labelClass}>
-            Recipient email
-          </label>
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-1.5">
+        <label htmlFor="transfer-email" className={labelClass}>
+          Recipient email
+        </label>
+        <input
+          id="transfer-email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="sarah@usdolla.test"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          className={inputClass}
+          required
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor="transfer-amount" className={labelClass}>
+          Amount in DUSD
+        </label>
+        <div className="relative">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-muted">
+            $
+          </span>
           <input
-            id="transfer-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="sarah@usdolla.test"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className={inputClass}
+            id="transfer-amount"
+            name="amount"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="25.00"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            className={`${inputClass} pl-8 text-base font-semibold tabular-nums`}
             required
           />
         </div>
+      </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="transfer-amount" className={labelClass}>
-            Amount in DUSD
-          </label>
-          <div className="relative">
-            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">
-              $
-            </span>
-            <input
-              id="transfer-amount"
-              name="amount"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="25.00"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              className={`${inputClass} pl-7 font-mono`}
-              required
-            />
-          </div>
-        </div>
+      <div className="space-y-1.5">
+        <label htmlFor="transfer-note" className={labelClass}>
+          Note <span className="text-muted/60">(optional)</span>
+        </label>
+        <input
+          id="transfer-note"
+          name="note"
+          type="text"
+          maxLength={140}
+          placeholder="Dinner split"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          className={inputClass}
+        />
+      </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="transfer-note" className={labelClass}>
-            Note <span className="text-muted/60">(optional)</span>
-          </label>
-          <input
-            id="transfer-note"
-            name="note"
-            type="text"
-            maxLength={140}
-            placeholder="Dinner split"
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            className={inputClass}
-          />
-        </div>
+      <ErrorText message={error} />
 
-        <ErrorText message={error} />
-
-        <button type="submit" disabled={pending} className={primaryButtonClass}>
-          {pending ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Send className="size-4" aria-hidden="true" />
-          )}
-          {pending ? "Sending…" : "Send Digital US Dollas"}
-        </button>
-      </form>
+      <button type="submit" disabled={pending} className={primaryButtonClass}>
+        {pending ? (
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <Send className="size-4" aria-hidden="true" />
+        )}
+        {pending ? "Sending…" : "Send Digital US Dollas"}
+      </button>
+    </form>
   );
 }

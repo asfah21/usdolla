@@ -213,34 +213,42 @@ User baru: `isAdmin = false`, `balance = 0`, `inviteCode` diisi kode yang dipaka
 
 ### `/login`
 
-- Form email + password, error feedback, loading state.
-- Tombol **Quick Demo Login: Alex (User)** dan **Quick Demo Login: Admin**.
-- Blok info akun demo (email + `password123`).
+- Layout auth: header ungu dengan tombol back + brand, sheet putih `Welcome Back`, ilustrasi lock, form email + password dengan toggle show/hide.
+- Error feedback dan loading state; helper text reset password ditangani admin.
+- Kartu **Quick demo access** dengan tombol `Alex · User` dan `Admin`.
 - Redirect setelah login: admin → `/admin`, user → `/`.
 - Quick login memanggil `POST /api/auth/quick-login`; hanya menerima `demo: "alex" | "admin"` (Sarah tidak punya tombol, tetap bisa login manual).
 
+### `/register`
+
+- Layout auth yang sama dengan ilustrasi phone; field nama, email, password (toggle), dan invite code (auto-uppercase).
+- Catatan `Invite-only · single-use · expires within 24 hours`; link ke `/login`.
+
 ### `/` User Dashboard
 
-- Header: logo/brand, tombol **Admin** (hanya `isAdmin`), tombol logout (form POST ke `/api/auth/logout`).
-- **Balance card**: label `Digital US Dolla Balance`, sublabel `$1 = 1 DUSD`, saldo `font-mono text-4xl`, nama + email, badge `Sandbox`.
-- Tombol `Buy DUSD` dan `Send P2P` membuka modal native `<dialog>` (backdrop blur, tutup via X/Escape/klik backdrop).
+- Header ungu `#3629b7`: avatar inisial + `Welcome back` / `Hi, <nama depan>`, bell invite (admin, badge merah) dan tombol logout (form POST ke `/api/auth/logout`).
+- **Balance card**: kartu gradient navy → biru dengan lingkaran dekoratif, label `Digital US Dolla Balance`, sublabel `$1 = 1 DUSD`, saldo besar `tabular-nums`, nama + email, label `Sandbox` + `DUSD`, dan strip pink di bawah kartu.
+- **Quick actions**: grid 3 kolom berisi tile `Buy DUSD`, `Send`, `Activity` (anchor `#history`); admin mendapat tambahan `Admin` dan `Invites`.
+- `Buy DUSD` dan `Send` membuka **bottom sheet** native `<dialog>` (handle, judul ungu, backdrop blur; tutup via X/Escape/klik backdrop).
 - Top-up modal: input nominal + preset **$25 / $100 / $500**, info batas $1–$10.000.
 - Transfer modal: email penerima, nominal, catatan opsional (maks 140).
-- Ringkasan `In (recent)` / `Out (recent)` dari transaksi yang dimuat.
-- **Transaction history**: maksimal 25 entri terbaru (gabungan masuk+keluar, urut `createdAt` desc). Ikon panah masuk/keluar, label `From <nama>` / `To <nama>`, tipe (`Sandbox top-up` / `P2P transfer` / `Admin adjustment`), email lawan transaksi, catatan, waktu (`Intl.DateTimeFormat` en-US). Nominal masuk hijau `+ $`, keluar merah `- $`. Ada empty state.
+- Setelah sukses, sheet berganti ke **success screen** dengan ilustrasi, judul, ringkasan nominal/penerima, dan tombol `Done`.
+- Ringkasan `In · recent` / `Out · recent` dari transaksi yang dimuat.
+- **Transaction history**: maksimal 25 entri terbaru (gabungan masuk+keluar, urut `createdAt` desc), dikelompokkan per hari (`Today`, `Yesterday`, lalu `MMM d`). Ikon berwarna per tipe, label `From <nama>` / `To <nama>`, tipe (`Sandbox top-up` / `P2P transfer` / `Admin adjustment`), catatan/email, dan jam (`Intl.DateTimeFormat` en-US). Nominal masuk hijau `+$`, keluar pink `−$`. Ada empty state.
+- **Bottom nav** fixed: user `Home / Activity / Send / Sign out`; admin `Home / Activity / Admin / Invites`. Item aktif memakai pill ungu. `Send` membuka sheet lewat query `/?action=send` (di-remount dengan `key`), lalu URL dibersihkan saat sheet ditutup.
 
 ### Theme
 
-Dark emerald (bukan light/slate): background `#050807` dengan glow emerald radial, surface `#0b1310`, aksen `#34d399`, teks `#e9f7f0`. Token Tailwind 4 di `src/app/globals.css` (`--color-surface`, `--color-emerald`, `--color-muted`, `--color-border-subtle`). Semua halaman memakai container `max-w-md` dan mobile-first.
+Light indigo banking, diadaptasi dari kit **iBank / FinPay** (file `.fig` dibaca lewat FigCraft): brand `#3629b7`, brand-2 `#5655b9`, background aplikasi `#f7f7fc`, surface putih, teks `#17172b`, muted `#8b8ba7`, border `#ecebf4`, aksen pink `#ff4267`, biru `#0890fe`, orange `#ffaf2a`, teal `#1fc2a4`. Font **Poppins** via `next/font/google`. Token Tailwind 4 di `src/app/globals.css` (`--color-brand`, `--color-brand-soft`, `--color-pink`, `--color-blue`, dll.). Header ungu full-bleed, konten memakai sheet putih radius 30 (`rounded-t-[30px]`) di dalam container `max-w-md`; ilustrasi SVG ada di `public/illustrations/`.
 
 ### `/admin` Admin Console
 
 - Proteksi server-side via `requireAdmin()`.
-- Tautan **← Dashboard** ke `/`.
-- Metrik: **jumlah tester**, **total float** (jumlah saldo semua akun), dan **jumlah transaksi** (`Transaction` count via ORM aggregate).
-- Kartu tautan **Invite codes** menuju `/admin/invites` dengan jumlah kode aktif.
+- Header ungu dengan pill **← Dashboard** dan brand; konten sheet `rounded-t-[30px]`.
+- Metrik 2×2: **Testers**, **Total float** (jumlah saldo semua akun), **Transactions** (`Transaction` count via ORM aggregate), dan **Active invites**.
+- Kartu gradient **Invite codes** menuju `/admin/invites` dengan jumlah kode aktif.
 - Form **Create tester account**: nama, email, password sementara (min. 8), checkbox admin. Akun dibuat dengan saldo $0.00 dan langsung bisa login.
-- Tabel akun: nama (+ badge `Admin`), email, tanggal join, saldo rata kanan.
+- Daftar akun (bukan tabel): avatar inisial berwarna, nama (+ badge `Admin`), email, dan saldo rata kanan.
 - Form adjustment: dropdown user, toggle Credit/Debit, nominal, alasan (wajib), feedback sukses/error, `router.refresh()` setelah sukses.
 
 ### `/admin/invites` Invite Management
@@ -430,8 +438,11 @@ Sudah dijalankan dan lulus:
   - transfer sukses 200; saldo kurang 422; self-transfer 400; nominal `0.001` → 400.
   - admin adjust sebagai user 403; sebagai admin 200 (credit & debit).
   - logout 303 + cookie terhapus.
-- Render halaman `/`, `/admin`, dan `/admin/invites` dicek di dev server (saldo, riwayat, metrik, tabel admin, status invite tampil benar).
-- Data uji dibersihkan; database dikembalikan ke kondisi seed awal (3 user, 0 invite).
+- Render halaman `/`, `/admin`, dan `/admin/invites` dicek di dev server (saldo, riwayat, metrik, daftar akun, status invite tampil benar).
+- UI redesign diverifikasi dengan screenshot headless Edge pada viewport 390×844 (DPR 2): `/login`, `/register`, dashboard user, dashboard admin, `/admin`, `/admin/invites`; tidak ada horizontal overflow.
+- Login lewat form asli berhasil (Sarah → `/`, greeting tampil); bottom-nav `Send` membuka sheet, close membersihkan query, dan membuka lagi berhasil.
+- Alur UI top-up dan transfer diuji sampai success screen (`Top-up successful!`, `Transfer successful!`), lalu data uji dibersihkan.
+- Data uji dibersihkan; database dikembalikan ke kondisi seed awal (3 user, 0 invite, saldo $1.000 / $250 / $100).
 
 Acceptance yang belum diuji otomatis: double-submit/idempotency (belum ada mekanismenya), rate limiting, dan CSRF (belum diimplementasikan).
 

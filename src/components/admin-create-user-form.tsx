@@ -4,10 +4,14 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, UserPlus } from "lucide-react";
 
-const inputClass =
-  "w-full rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted/70 focus:border-emerald/60 focus:ring-2 focus:ring-emerald/20";
-
-const labelClass = "block text-xs font-medium text-muted";
+import {
+  cardClass,
+  errorBannerClass,
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+  successBannerClass,
+} from "@/lib/ui";
 
 export function AdminCreateUserForm() {
   const router = useRouter();
@@ -57,95 +61,96 @@ export function AdminCreateUserForm() {
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-4 rounded-2xl border border-border-subtle bg-surface p-4"
-    >
-      <div>
-        <h2 className="text-sm font-semibold text-foreground">Create tester account</h2>
-        <p className="mt-0.5 text-xs text-muted">
-          Adds a user directly, without an invite code. Share the temporary password with them.
-        </p>
+    <form onSubmit={handleSubmit} className={cardClass}>
+      <div className="flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
+          <UserPlus className="size-4" aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">Create tester account</h2>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+            Adds a user directly, without an invite code. Share the temporary password with
+            them.
+          </p>
+        </div>
       </div>
 
-      <div className="space-y-1.5">
-        <label htmlFor="new-user-name" className={labelClass}>
-          Full name
+      <div className="mt-4 space-y-3.5">
+        <div className="space-y-1.5">
+          <label htmlFor="new-user-name" className={labelClass}>
+            Full name
+          </label>
+          <input
+            id="new-user-name"
+            name="name"
+            autoComplete="off"
+            placeholder="Jamie Tester"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className={inputClass}
+            required
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="new-user-email" className={labelClass}>
+            Email
+          </label>
+          <input
+            id="new-user-email"
+            name="email"
+            type="email"
+            autoComplete="off"
+            placeholder="jamie@example.com"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className={inputClass}
+            required
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="new-user-password" className={labelClass}>
+            Temporary password
+          </label>
+          <input
+            id="new-user-password"
+            name="password"
+            type="text"
+            autoComplete="off"
+            minLength={8}
+            placeholder="min. 8 characters"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className={inputClass}
+            required
+          />
+        </div>
+
+        <label className="flex items-center gap-2 text-[11px] font-medium text-muted">
+          <input
+            type="checkbox"
+            checked={isAdmin}
+            onChange={(event) => setIsAdmin(event.target.checked)}
+            className="size-4 rounded border-border-subtle accent-brand"
+          />
+          Grant admin access
         </label>
-        <input
-          id="new-user-name"
-          name="name"
-          autoComplete="off"
-          placeholder="Jamie Tester"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          className={inputClass}
-          required
-        />
       </div>
-
-      <div className="space-y-1.5">
-        <label htmlFor="new-user-email" className={labelClass}>
-          Email
-        </label>
-        <input
-          id="new-user-email"
-          name="email"
-          type="email"
-          autoComplete="off"
-          placeholder="jamie@example.com"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          className={inputClass}
-          required
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <label htmlFor="new-user-password" className={labelClass}>
-          Temporary password
-        </label>
-        <input
-          id="new-user-password"
-          name="password"
-          type="text"
-          autoComplete="off"
-          minLength={8}
-          placeholder="min. 8 characters"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className={`${inputClass} font-mono`}
-          required
-        />
-      </div>
-
-      <label className="flex items-center gap-2 text-xs text-muted">
-        <input
-          type="checkbox"
-          checked={isAdmin}
-          onChange={(event) => setIsAdmin(event.target.checked)}
-          className="size-4 rounded border-border-subtle bg-background accent-emerald"
-        />
-        Grant admin access
-      </label>
 
       {error ? (
-        <p role="alert" className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+        <p role="alert" className={`${errorBannerClass} mt-3`}>
           {error}
         </p>
       ) : null}
 
       {success ? (
-        <p role="status" className="rounded-lg bg-emerald/10 px-3 py-2 text-xs text-emerald">
+        <p role="status" className={`${successBannerClass} mt-3`}>
           {success}
         </p>
       ) : null}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald px-4 py-2.5 text-sm font-semibold text-emerald-950 transition hover:bg-emerald/90 disabled:cursor-not-allowed disabled:opacity-60"
-      >
+      <button type="submit" disabled={pending} className={`${primaryButtonClass} mt-4`}>
         {pending ? (
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         ) : (

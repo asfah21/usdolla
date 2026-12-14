@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, ReceiptText, Ticket, Users } from "lucide-react";
+import { ChevronRight, ReceiptText, Ticket, Users, Wallet } from "lucide-react";
 
+import { AppNav } from "@/components/app-nav";
+import { AdminBadge, PageHeader } from "@/components/app-header";
 import { AdminAdjustForm, type AdminUserOption } from "@/components/admin-adjust-form";
 import { AdminCreateUserForm } from "@/components/admin-create-user-form";
-import { SiteHeader } from "@/components/site-header";
 import { requireAdmin } from "@/lib/auth";
 import {
   countTransactions,
@@ -13,15 +14,29 @@ import {
 } from "@/lib/dal";
 import { formatCents } from "@/lib/money";
 
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
+const AVATAR_TONES = [
+  "bg-brand-soft text-brand",
+  "bg-[#e4faf5] text-[#0f9e84]",
+  "bg-[#fff4e0] text-[#d98a00]",
+  "bg-[#ffe8ee] text-pink",
+  "bg-[#e6f3ff] text-blue",
+];
+
+function initialsOf(name: string) {
+  const initials = name
+    .split(/\s+/)
+    .map((part) => part.charAt(0))
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  return initials || "U";
+}
 
 export default function AdminPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pb-12 pt-4">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col bg-[#f7f7fc] pb-28">
       <Suspense fallback={<AdminSkeleton />}>
         <AdminContent />
       </Suspense>
@@ -30,7 +45,7 @@ export default function AdminPage() {
 }
 
 async function AdminContent() {
-  const admin = await requireAdmin();
+  await requireAdmin();
   const [users, invites, transactionCount] = await Promise.all([
     listUsersForAdmin(),
     listInvites(),
@@ -49,128 +64,153 @@ async function AdminContent() {
 
   return (
     <>
-      <SiteHeader user={admin} />
+      <PageHeader
+        title="Admin console"
+        subtitle="Closed-test controls. Balances update instantly for testers."
+        backHref="/"
+        backLabel="Dashboard"
+      />
 
-      <div>
+      <div className="-mt-8 flex-1 space-y-5 rounded-t-[30px] bg-[#f7f7fc] px-5 pb-8 pt-10">
+        <div className="grid grid-cols-2 gap-3">
+          <MetricCard
+            icon={Users}
+            label="Testers"
+            value={String(users.length)}
+            tint="bg-brand-soft text-brand"
+          />
+          <MetricCard
+            icon={Wallet}
+            label="Total float"
+            value={formatCents(totalFloat)}
+            tint="bg-[#e4faf5] text-[#0f9e84]"
+          />
+          <MetricCard
+            icon={ReceiptText}
+            label="Transactions"
+            value={String(transactionCount)}
+            tint="bg-[#e6f3ff] text-blue"
+          />
+          <MetricCard
+            icon={Ticket}
+            label="Active invites"
+            value={String(activeInvites)}
+            tint="bg-[#ffe8ee] text-pink"
+          />
+        </div>
+
         <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted transition hover:text-foreground"
+          href="/admin/invites"
+          className="relative flex items-center justify-between overflow-hidden rounded-2xl bg-gradient-to-r from-brand to-[#6a5ae0] p-4 text-white shadow-[0_22px_45px_-26px_rgba(54,41,183,0.9)]"
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Dashboard
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-6 -top-10 size-28 rounded-full bg-white/10"
+          />
+          <div className="relative flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-xl bg-white/15">
+              <Ticket className="size-5" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold">Invite codes</p>
+              <p className="text-[10px] text-white/70">
+                {activeInvites} active · single-use
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="relative size-4 text-white/70" aria-hidden="true" />
         </Link>
+
+        <AdminCreateUserForm />
+
+        <section aria-labelledby="users-heading" className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 id="users-heading" className="text-[15px] font-semibold tracking-tight">
+              All accounts
+            </h2>
+            <span className="text-[10px] font-medium text-muted">
+              {users.length} testers
+            </span>
+          </div>
+
+          <ul className="overflow-hidden rounded-2xl border border-border-subtle/70 bg-white shadow-[0_18px_44px_-42px_rgba(23,23,43,0.6)]">
+            {users.map((user, index) => (
+              <li
+                key={user.id}
+                className="flex items-center gap-3 border-b border-border-subtle/60 px-4 py-3 last:border-0"
+              >
+                <span
+                  className={`grid size-10 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${
+                    AVATAR_TONES[index % AVATAR_TONES.length]
+                  }`}
+                >
+                  {initialsOf(user.name)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 truncate text-[13px] font-medium text-foreground">
+                    {user.name}
+                    {user.isAdmin ? <AdminBadge /> : null}
+                  </p>
+                  <p className="truncate text-[10px] text-muted">{user.email}</p>
+                </div>
+                <p className="shrink-0 text-[13px] font-semibold text-foreground tabular-nums">
+                  {formatCents(user.balanceCents)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <AdminAdjustForm users={options} />
       </div>
 
-      <header className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">Admin console</h1>
-        <p className="text-xs text-muted">
-          Closed-test controls. Balances update instantly for testers.
-        </p>
-      </header>
-
-      <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-2xl border border-border-subtle bg-surface p-3">
-          <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-            <Users className="size-3.5 text-emerald" aria-hidden="true" />
-            Testers
-          </p>
-          <p className="mt-1 font-mono text-xl font-semibold">{users.length}</p>
-        </div>
-        <div className="rounded-2xl border border-border-subtle bg-surface p-3">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-muted">Total float</p>
-          <p className="mt-1 font-mono text-lg font-semibold text-emerald">
-            {formatCents(totalFloat)}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-border-subtle bg-surface p-3">
-          <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-            <ReceiptText className="size-3.5 text-emerald" aria-hidden="true" />
-            Txns
-          </p>
-          <p className="mt-1 font-mono text-xl font-semibold">{transactionCount}</p>
-        </div>
-      </div>
-
-      <Link
-        href="/admin/invites"
-        className="flex items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-3 transition hover:border-emerald/40"
-      >
-        <span className="flex items-center gap-2 text-sm font-medium">
-          <Ticket className="size-4 text-emerald" aria-hidden="true" />
-          Invite codes
-        </span>
-        <span className="flex items-center gap-1 text-xs text-muted">
-          {activeInvites} active
-          <ChevronRight className="size-3.5" aria-hidden="true" />
-        </span>
-      </Link>
-
-      <AdminCreateUserForm />
-
-      <section aria-labelledby="users-heading" className="space-y-3">
-        <h2 id="users-heading" className="text-sm font-semibold">
-          All accounts
-        </h2>
-
-        <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-surface-2 text-[10px] uppercase tracking-wide text-muted">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Tester
-                </th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">
-                  Balance
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-subtle">
-              {users.map((user) => (
-                <tr key={user.id}>
-                  <td className="px-3 py-3">
-                    <p className="flex items-center gap-1.5 font-medium text-foreground">
-                      {user.name}
-                      {user.isAdmin ? (
-                        <span className="rounded-full bg-emerald/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald">
-                          Admin
-                        </span>
-                      ) : null}
-                    </p>
-                    <p className="truncate text-[11px] text-muted">{user.email}</p>
-                    <p className="text-[10px] text-muted/70">
-                      Joined {dateFormatter.format(user.createdAt)}
-                    </p>
-                  </td>
-                  <td className="px-3 py-3 text-right font-mono text-[13px] font-semibold">
-                    {formatCents(user.balanceCents)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <AdminAdjustForm users={options} />
+      <AppNav isAdmin />
     </>
+  );
+}
+
+function MetricCard({
+  icon: Icon,
+  label,
+  value,
+  tint,
+}: {
+  icon: typeof Users;
+  label: string;
+  value: string;
+  tint: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-border-subtle/70 bg-white p-4 shadow-[0_18px_40px_-40px_rgba(23,23,43,0.6)]">
+      <span className={`grid size-9 place-items-center rounded-xl ${tint}`}>
+        <Icon className="size-4" aria-hidden="true" />
+      </span>
+      <p className="mt-3 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted">
+        {label}
+      </p>
+      <p className="mt-0.5 text-base font-semibold text-foreground tabular-nums">
+        {value}
+      </p>
+    </div>
   );
 }
 
 function AdminSkeleton() {
   return (
-    <div className="animate-pulse space-y-5" aria-hidden="true">
-      <div className="h-10 w-36 rounded-2xl bg-surface" />
-      <div className="h-4 w-24 rounded-full bg-surface" />
-      <div className="h-12 rounded-2xl bg-surface" />
-      <div className="grid grid-cols-3 gap-2">
-        <div className="h-20 rounded-2xl bg-surface" />
-        <div className="h-20 rounded-2xl bg-surface" />
-        <div className="h-20 rounded-2xl bg-surface" />
+    <div className="animate-pulse" aria-hidden="true">
+      <div className="h-48 bg-brand" />
+      <div className="-mt-8 space-y-4 rounded-t-[30px] bg-[#f7f7fc] px-5 pb-8 pt-6">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="h-28 rounded-2xl bg-white" />
+          <div className="h-28 rounded-2xl bg-white" />
+          <div className="h-28 rounded-2xl bg-white" />
+          <div className="h-28 rounded-2xl bg-white" />
+        </div>
+        <div className="h-20 rounded-2xl bg-white" />
+        <div className="h-80 rounded-2xl bg-white" />
+        <div className="h-64 rounded-2xl bg-white" />
+        <div className="h-72 rounded-2xl bg-white" />
       </div>
-      <div className="h-14 rounded-2xl bg-surface" />
-      <div className="h-64 rounded-2xl bg-surface" />
-      <div className="h-56 rounded-2xl bg-surface" />
-      <div className="h-72 rounded-2xl bg-surface" />
     </div>
   );
 }

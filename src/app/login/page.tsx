@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 
-import { LoginForm } from "@/components/auth-forms";
 import { Brand } from "@/components/brand";
+import { LoginForm } from "@/components/auth-forms";
 
 export const metadata: Metadata = {
   title: "Sign in · USDolla",
@@ -9,25 +12,48 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-4 py-10">
-      <Brand subtitle="Closed-test sandbox wallet" />
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col bg-white">
+      <header className="relative overflow-hidden bg-brand px-6 pb-12 pt-6 text-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-14 -top-16 size-48 rounded-full bg-white/10"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-10 top-16 size-32 rounded-full bg-[#8f86ff]/25"
+        />
 
-      <section className="rounded-3xl border border-border-subtle bg-surface/80 p-5 shadow-[0_20px_60px_-30px_rgba(16,185,129,0.45)]">
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
-        <p className="mt-1 text-sm text-muted">
-          Sign in to your Digital US Dolla wallet.
-        </p>
-        <div className="mt-5">
-          <LoginForm />
+        <div className="relative flex items-center justify-between">
+          <Link
+            href="/"
+            aria-label="Back to dashboard"
+            className="grid size-9 place-items-center rounded-full bg-white/12 text-white transition hover:bg-white/20"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+          </Link>
+          <Brand tone="light" subtitle="Closed-test wallet" />
         </div>
-      </section>
 
-      <div className="rounded-2xl border border-border-subtle bg-surface/50 p-3 text-xs text-muted">
-        <p className="font-medium text-foreground">Demo accounts</p>
-        <p className="mt-1 font-mono text-[11px]">
-          alex@usdolla.test · sarah@usdolla.test · admin@usdolla.test
+        <h1 className="relative mt-6 text-lg font-semibold tracking-tight">Sign in</h1>
+      </header>
+
+      <div className="-mt-6 flex-1 rounded-t-[30px] bg-white px-6 pb-10 pt-8">
+        <h2 className="text-2xl font-semibold tracking-tight text-brand">Welcome Back</h2>
+        <p className="mt-1 text-xs font-medium text-[#343434]/75">
+          Hello there, sign in to continue
         </p>
-        <p className="mt-0.5 font-mono text-[11px]">password123</p>
+
+        <Image
+          src="/illustrations/sign-in.svg"
+          width={213}
+          height={165}
+          alt=""
+          priority
+          unoptimized
+          className="mx-auto my-7 h-[150px] w-auto"
+        />
+
+        <LoginForm />
       </div>
     </main>
   );

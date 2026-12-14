@@ -4,10 +4,14 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Scale } from "lucide-react";
 
-const inputClass =
-  "w-full rounded-xl border border-border-subtle bg-background px-3.5 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted/70 focus:border-emerald/60 focus:ring-2 focus:ring-emerald/20";
-
-const labelClass = "block text-xs font-medium text-muted";
+import {
+  cardClass,
+  errorBannerClass,
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+  successBannerClass,
+} from "@/lib/ui";
 
 export type AdminUserOption = {
   id: string;
@@ -71,115 +75,123 @@ export function AdminAdjustForm({ users }: AdminAdjustFormProps) {
   const selected = users.find((user) => user.id === userId);
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-4 rounded-2xl border border-border-subtle bg-surface p-4"
-    >
-      <div>
-        <h2 className="text-sm font-semibold text-foreground">Manual adjustment</h2>
-        <p className="mt-0.5 text-xs text-muted">
-          Credit or debit a tester&apos;s balance. Every change is recorded as an ADMIN_ADJUST
-          transaction.
-        </p>
+    <form onSubmit={handleSubmit} className={cardClass}>
+      <div className="flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#fff4e0] text-[#d98a00]">
+          <Scale className="size-4" aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">Manual adjustment</h2>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+            Credit or debit a tester&apos;s balance. Every change is recorded as an
+            ADMIN_ADJUST transaction.
+          </p>
+        </div>
       </div>
 
-      <div className="space-y-1.5">
-        <label htmlFor="adjust-user" className={labelClass}>
-          User
-        </label>
-        <select
-          id="adjust-user"
-          name="userId"
-          value={userId}
-          onChange={(event) => setUserId(event.target.value)}
-          className={inputClass}
-          required
-        >
-          {users.map((user) => (
-            <option key={user.id} value={user.id}>
-              {user.name} · {user.email} ({user.balanceLabel})
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        {(["credit", "debit"] as const).map((option) => (
-          <button
-            key={option}
-            type="button"
-            onClick={() => setDirection(option)}
-            aria-pressed={direction === option}
-            className={`rounded-xl border px-3 py-2 text-sm font-medium capitalize transition ${
-              direction === option
-                ? "border-emerald/50 bg-emerald/15 text-emerald"
-                : "border-border-subtle bg-background text-muted hover:text-foreground"
-            }`}
+      <div className="mt-4 space-y-3.5">
+        <div className="space-y-1.5">
+          <label htmlFor="adjust-user" className={labelClass}>
+            User
+          </label>
+          <select
+            id="adjust-user"
+            name="userId"
+            value={userId}
+            onChange={(event) => setUserId(event.target.value)}
+            className={inputClass}
+            required
           >
-            {option}
-          </button>
-        ))}
-      </div>
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.name} · {user.email}
+              </option>
+            ))}
+          </select>
+        </div>
 
-      <div className="space-y-1.5">
-        <label htmlFor="adjust-amount" className={labelClass}>
-          Amount in USD
-        </label>
-        <div className="relative">
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">
-            $
-          </span>
+        <div className="grid grid-cols-2 gap-2">
+          {(["credit", "debit"] as const).map((option) => {
+            const active = direction === option;
+
+            return (
+              <button
+                key={option}
+                type="button"
+                onClick={() => setDirection(option)}
+                aria-pressed={active}
+                className={`h-11 rounded-xl border text-xs font-semibold capitalize transition ${
+                  active
+                    ? option === "credit"
+                      ? "border-brand/30 bg-brand-soft text-brand"
+                      : "border-pink/30 bg-[#ffe8ee] text-pink"
+                    : "border-border-subtle bg-white text-muted hover:text-foreground"
+                }`}
+              >
+                {option}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="adjust-amount" className={labelClass}>
+            Amount in USD
+          </label>
+          <div className="relative">
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted">
+              $
+            </span>
+            <input
+              id="adjust-amount"
+              name="amount"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="50.00"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              className={`${inputClass} pl-8 font-semibold tabular-nums`}
+              required
+            />
+          </div>
+          {selected ? (
+            <p className="text-[10px] text-muted">
+              Current balance: {selected.balanceLabel}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="adjust-note" className={labelClass}>
+            Reason
+          </label>
           <input
-            id="adjust-amount"
-            name="amount"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="50.00"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            className={`${inputClass} pl-7 font-mono`}
+            id="adjust-note"
+            name="note"
+            type="text"
+            maxLength={140}
+            placeholder="Bug bounty credit"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            className={inputClass}
             required
           />
         </div>
-        {selected ? (
-          <p className="text-[11px] text-muted">Current balance: {selected.balanceLabel}</p>
-        ) : null}
-      </div>
-
-      <div className="space-y-1.5">
-        <label htmlFor="adjust-note" className={labelClass}>
-          Reason
-        </label>
-        <input
-          id="adjust-note"
-          name="note"
-          type="text"
-          maxLength={140}
-          placeholder="Bug bounty credit"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          className={inputClass}
-          required
-        />
       </div>
 
       {error ? (
-        <p role="alert" className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+        <p role="alert" className={`${errorBannerClass} mt-3`}>
           {error}
         </p>
       ) : null}
 
       {success ? (
-        <p role="status" className="rounded-lg bg-emerald/10 px-3 py-2 text-xs text-emerald">
+        <p role="status" className={`${successBannerClass} mt-3`}>
           {success}
         </p>
       ) : null}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald px-4 py-2.5 text-sm font-semibold text-emerald-950 transition hover:bg-emerald/90 disabled:cursor-not-allowed disabled:opacity-60"
-      >
+      <button type="submit" disabled={pending} className={`${primaryButtonClass} mt-4`}>
         {pending ? (
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         ) : (
