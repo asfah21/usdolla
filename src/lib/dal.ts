@@ -100,3 +100,57 @@ export async function listUsersForAdmin(): Promise<AdminUserRow[]> {
     createdAt: user.createdAt,
   }));
 }
+
+export type InviteStatus = 'active' | 'used' | 'expired';
+
+export type InviteRow = {
+  id: string;
+  code: string;
+  note: string | null;
+  expiresAt: Date;
+  usedAt: Date | null;
+  createdAt: Date;
+  status: InviteStatus;
+  createdByName: string | null;
+  usedByName: string | null;
+};
+
+export function inviteStatus(
+  invite: { usedAt: Date | null; expiresAt: Date },
+  now: number = Date.now(),
+): InviteStatus {
+  if (invite.usedAt) {
+    return 'used';
+  }
+
+  return invite.expiresAt.getTime() <= now ? 'expired' : 'active';
+}
+
+export async function countTransactions(): Promise<number> {
+  const result = await db.orm.public.Transaction.aggregate((aggregate) => ({
+    total: aggregate.count(),
+  }));
+
+  return result.total;
+}
+
+export async function listInvites(limit = 100): Promise<InviteRow[]> {
+  const invites = await db.orm.public.InviteCode.include('createdBy')
+    .include('usedBy')
+    .orderBy((invite) => invite.createdAt.desc())
+    .limit(limit)
+    .all();
+
+  return invites.map((invite) => ({
+    id: invite.id,
+    code: invite.code,
+    note: invite.note,
+    expiresAt: invite.expiresAt,
+    usedAt: invite.usedAt,
+    createdAt: invite.createdAt,
+    status: inviteStatus(invite),
+    createdByName: invite.createdBy?.name ?? null,
+    usedByName: invite.usedBy?.name ?? null,
+  }));
+}
+

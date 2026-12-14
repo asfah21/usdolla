@@ -16,14 +16,15 @@ inspect all testers and adjust balances manually.
 
 ## Features
 
-- Invite-only registration (`INVITE_CODE`, default `VIP2026`)
+- Invite-only registration with single-use admin-issued codes (1–24 hour expiry); `INVITE_CODE` remains a master fallback
 - Email + password login plus one-click demo logins
 - Balance card: “Digital US Dolla Balance ($1 = 1 DUSD)”
 - Top-up from $1.00 to $10,000.00 per operation
 - P2P transfer by recipient email with an optional note
 - Atomic transfers: `SELECT ... FOR UPDATE` row locks, no overdraft, sender ≠ receiver
 - Transaction history with green incoming / red outgoing amounts and counterparties
-- Admin console: all accounts, balances, and Credit/Debit adjustments recorded as `ADMIN_ADJUST`
+- Admin console: metrics, all accounts, direct tester creation, Credit/Debit adjustments recorded as `ADMIN_ADJUST`
+- Invite-code management: generate or enter a code manually, set expiry, see active/used/expired status
 
 ## Getting started
 
@@ -44,7 +45,7 @@ cp .env.example .env
 | -------------- | ---------------------------------------- |
 | `DATABASE_URL` | PostgreSQL connection string             |
 | `JWT_SECRET`   | HS256 signing secret for session cookies |
-| `INVITE_CODE`  | Required code for registration           |
+| `INVITE_CODE`  | Master invite code (fallback for registration) |
 
 ### 3. Install, migrate, seed
 
@@ -90,6 +91,8 @@ The login page also has one-click demo buttons for Alex and the admin.
 | `/api/topup`             | POST   | `{ amount }` — $1–$10,000                           |
 | `/api/transfer`          | POST   | `{ email, amount, note? }` — atomic, no overdraft   |
 | `/api/admin/adjust`      | POST   | `{ userId, direction, amount, note }` — admin only |
+| `/api/admin/users`       | POST   | `{ name, email, password, isAdmin? }` — admin only |
+| `/api/admin/invites`     | POST   | `{ code?, durationHours?, note? }` — admin only    |
 
 ## Implementation notes
 
@@ -101,3 +104,5 @@ The login page also has one-click demo buttons for Alex and the admin.
   static shell can prerender; mutations call `router.refresh()` to re-stream data.
 - Debit adjustments are recorded with the acting admin as receiver so every ledger
   entry has a counterparty.
+- Invite codes are consumed inside the registration transaction with `FOR UPDATE`;
+  used or expired codes return 403. `INVITE_CODE` stays as a master fallback.

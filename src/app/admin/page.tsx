@@ -1,10 +1,16 @@
 import { Suspense } from "react";
-import { Users } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, ChevronRight, ReceiptText, Ticket, Users } from "lucide-react";
 
 import { AdminAdjustForm, type AdminUserOption } from "@/components/admin-adjust-form";
+import { AdminCreateUserForm } from "@/components/admin-create-user-form";
 import { SiteHeader } from "@/components/site-header";
 import { requireAdmin } from "@/lib/auth";
-import { listUsersForAdmin } from "@/lib/dal";
+import {
+  countTransactions,
+  listInvites,
+  listUsersForAdmin,
+} from "@/lib/dal";
 import { formatCents } from "@/lib/money";
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -25,8 +31,14 @@ export default function AdminPage() {
 
 async function AdminContent() {
   const admin = await requireAdmin();
-  const users = await listUsersForAdmin();
+  const [users, invites, transactionCount] = await Promise.all([
+    listUsersForAdmin(),
+    listInvites(),
+    countTransactions(),
+  ]);
+
   const totalFloat = users.reduce((sum, user) => sum + user.balanceCents, 0n);
+  const activeInvites = invites.filter((invite) => invite.status === "active").length;
 
   const options: AdminUserOption[] = users.map((user) => ({
     id: user.id,
@@ -39,6 +51,16 @@ async function AdminContent() {
     <>
       <SiteHeader user={admin} />
 
+      <div>
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted transition hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          Dashboard
+        </Link>
+      </div>
+
       <header className="space-y-1">
         <h1 className="text-xl font-semibold tracking-tight">Admin console</h1>
         <p className="text-xs text-muted">
@@ -46,23 +68,44 @@ async function AdminContent() {
         </p>
       </header>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-2">
         <div className="rounded-2xl border border-border-subtle bg-surface p-3">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted">
+          <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-muted">
             <Users className="size-3.5 text-emerald" aria-hidden="true" />
             Testers
           </p>
           <p className="mt-1 font-mono text-xl font-semibold">{users.length}</p>
         </div>
         <div className="rounded-2xl border border-border-subtle bg-surface p-3">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
-            Total float
-          </p>
-          <p className="mt-1 font-mono text-xl font-semibold text-emerald">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-muted">Total float</p>
+          <p className="mt-1 font-mono text-lg font-semibold text-emerald">
             {formatCents(totalFloat)}
           </p>
         </div>
+        <div className="rounded-2xl border border-border-subtle bg-surface p-3">
+          <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+            <ReceiptText className="size-3.5 text-emerald" aria-hidden="true" />
+            Txns
+          </p>
+          <p className="mt-1 font-mono text-xl font-semibold">{transactionCount}</p>
+        </div>
       </div>
+
+      <Link
+        href="/admin/invites"
+        className="flex items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-3 transition hover:border-emerald/40"
+      >
+        <span className="flex items-center gap-2 text-sm font-medium">
+          <Ticket className="size-4 text-emerald" aria-hidden="true" />
+          Invite codes
+        </span>
+        <span className="flex items-center gap-1 text-xs text-muted">
+          {activeInvites} active
+          <ChevronRight className="size-3.5" aria-hidden="true" />
+        </span>
+      </Link>
+
+      <AdminCreateUserForm />
 
       <section aria-labelledby="users-heading" className="space-y-3">
         <h2 id="users-heading" className="text-sm font-semibold">
@@ -117,12 +160,16 @@ function AdminSkeleton() {
   return (
     <div className="animate-pulse space-y-5" aria-hidden="true">
       <div className="h-10 w-36 rounded-2xl bg-surface" />
+      <div className="h-4 w-24 rounded-full bg-surface" />
       <div className="h-12 rounded-2xl bg-surface" />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-2">
+        <div className="h-20 rounded-2xl bg-surface" />
         <div className="h-20 rounded-2xl bg-surface" />
         <div className="h-20 rounded-2xl bg-surface" />
       </div>
+      <div className="h-14 rounded-2xl bg-surface" />
       <div className="h-64 rounded-2xl bg-surface" />
+      <div className="h-56 rounded-2xl bg-surface" />
       <div className="h-72 rounded-2xl bg-surface" />
     </div>
   );

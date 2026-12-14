@@ -15,7 +15,7 @@ USDolla adalah aplikasi simulasi digital wallet dengan pengalaman pengguna terin
 Aplikasi memiliki dua antarmuka dalam satu aplikasi Next.js:
 
 1. **User Dashboard (`/`)** — mobile-first: saldo, sandbox top-up, transfer P2P, dan riwayat transaksi.
-2. **Admin Console (`/admin`)** — daftar seluruh akun, total float, dan penyesuaian saldo (credit/debit).
+2. **Admin Console (`/admin`)** — daftar seluruh akun, metrik, pembuatan akun tester, penyesuaian saldo (credit/debit), dan pengelolaan kode undangan di `/admin/invites`.
 
 Keduanya memakai satu backend (Route Handlers), satu sistem autentikasi (JWT cookie), dan satu database PostgreSQL.
 
@@ -40,8 +40,9 @@ Pemisahan tanggung jawab:
 
 - `prisma/contract.prisma` — sumber kebenaran skema (PSL Prisma 8).
 - `prisma/db.ts` — singleton runtime `postgres({ contract, url })`; tidak ada koneksi per-request.
-- `src/lib/dal.ts` — akses data (user, riwayat, daftar user admin).
+- `src/lib/dal.ts` — akses data (user, riwayat, daftar user admin, invite code, metrik).
 - `src/lib/auth.ts` — session JWT, `getCurrentUser`, `requireUser`, `requireAdmin`, demo account mapping.
+- `src/lib/invites.ts` — normalisasi/validasi kode undangan dan master code fallback.
 - `src/lib/money.ts` — parsing/format uang berbasis integer cents (`BigInt`).
 - `src/lib/api.ts` — helper `jsonError` dan `readJsonBody`.
 - `src/app/api/**/route.ts` — Route Handlers: validasi, auth, business logic, transaksi DB.
@@ -51,7 +52,7 @@ Peta file utama:
 
 ```
 prisma/
-  contract.prisma        # model User + Transaction, enum TxType
+  contract.prisma        # model User + Transaction + InviteCode, enum TxType
   contract.json          # generated (contract emit)
   contract.d.ts          # generated (contract emit)
   db.ts                  # runtime client + contract
@@ -59,14 +60,16 @@ prisma/
 migrations/              # state/snapshot Prisma 8 (generated oleh db init)
 src/app/
   layout.tsx globals.css page.tsx
-  login/page.tsx register/page.tsx admin/page.tsx
+  login/page.tsx register/page.tsx admin/page.tsx admin/invites/page.tsx
   api/auth/login|quick-login|register|logout/route.ts
-  api/topup/route.ts api/transfer/route.ts api/admin/adjust/route.ts
+  api/topup/route.ts api/transfer/route.ts
+  api/admin/adjust|users|invites/route.ts
 src/components/
   brand.tsx site-header.tsx balance-card.tsx transaction-list.tsx
   wallet-actions.tsx auth-forms.tsx admin-adjust-form.tsx
+  admin-create-user-form.tsx admin-create-invite-form.tsx
 src/lib/
-  auth.ts dal.ts money.ts api.ts
+  auth.ts dal.ts money.ts api.ts invites.ts
 prisma.config.ts next.config.ts eslint.config.mjs .env.example
 ```
 
@@ -93,7 +96,23 @@ Tidak ada kolom `direction`; arah (masuk/keluar) diturunkan dari relasi `senderI
 | `createdAt` | DateTime | `@default(now())` |
 
 Index: `createdAt`.
-Relasi: `sentTransactions` (`Sender`), `receivedTransactions` (`Receiver`).
+Relasi: `sentTransactions` (`Sender`), `receivedTransactions` (`Receiver`), `createdInvites` (`InviteCreatedBy`), `usedInvites` (`InviteUsedBy`).
+
+### Model `InviteCode`
+
+| Field | Type | Rules |
+|---|---|---|
+| `id` | String (`text`) | PK, UUIDv7 (`@onCreate(uuid(7))`) |
+| `code` | String | Unique; disimpan uppercase (`A-Z0-9-`, 3–32 karakter) |
+| `note` | String? | Opsional, maks 80 karakter |
+| `expiresAt` | DateTime | Wajib; dibuat maksimum 24 jam ke depan |
+| `usedAt` | DateTime? | Diisi saat registrasi berhasil (single-use) |
+| `createdById` | String? | FK → User (admin pembuat), `onDelete: SetNull` |
+| `usedById` | String? | FK → User (pemakai), `onDelete: SetNull` |
+| `createdAt` | DateTime | `@default(now())` |
+
+Index: `createdAt`, `expiresAt` (+ index FK otomatis).
+Kode dinormalisasi `trim().toUpperCase()` di server; input manual dan hasil generate memakai alfabet yang sama.
 
 ### Model `Transaction`
 
@@ -115,6 +134,8 @@ Tidak ada kolom `reference`, `direction`, atau unique idempotency key (lihat §1
 
 - Hapus **sender** → transaksi tetap ada dengan `senderId = NULL`.
 - Hapus **receiver** → transaksi ikut terhapus (cascade).
+- Hapus **admin pembuat invite** → invite tetap ada dengan `createdById = NULL`.
+- Hapus **user pemakai invite** → invite tetap ada dengan `usedById = NULL`; status `Used` tetap terbaca dari `usedAt`.
 - Tidak ada operasi hapus transaksi di aplikasi.
 
 ### Semantik transaksi
@@ -152,6 +173,11 @@ Secret diambil dari `JWT_SECRET` (wajib ada; melempar error bila kosong — tida
 
 Halaman `/register` → `POST /api/auth/register`.
 
+Sumber kode undangan (dua jalur):
+
+1. **Kode DB** (`InviteCode`) — dibuat admin di `/admin/invites`. Single-use, berlaku 1–24 jam (default 24 jam).
+2. **Master code** (`process.env.INVITE_CODE`, default dev `VIP2026`) — fallback lama untuk demo; tidak single-use dan pencocokannya case-insensitive.
+
 Validasi server:
 
 | Aturan | Hasil gagal |
@@ -159,11 +185,21 @@ Validasi server:
 | `name` minimal 2 karakter | 400 |
 | `email` cocok regex email | 400 |
 | `password` minimal 8 karakter | 400 |
-| `inviteCode` sama dengan `process.env.INVITE_CODE` (default dev `VIP2026`) | 403 |
+| `inviteCode` kosong | 403 |
+| kode ada di DB tetapi sudah dipakai (`usedAt` terisi) | 403 “already been used” |
+| kode ada di DB tetapi `expiresAt <= now` | 403 “expired” |
+| kode tidak ada di DB dan bukan master code | 403 “invalid” |
 | email belum terdaftar | 409 |
 | error tak terduga | 500 |
 
-User baru: `isAdmin = false`, `balance = 0`, `inviteCode` diisi kode yang dipakai. Setelah dibuat langsung diberi session dan diarahkan ke `/`.
+Konsumsi kode bersifat atomik:
+
+1. `db.transaction`: lock row invite dengan `SELECT id, "usedAt", "expiresAt" FROM "InviteCode" WHERE code = $1 FOR UPDATE`.
+2. Bila valid: buat user, lalu update invite (`usedAt = now()`, `usedById = user.id`).
+3. Master code tidak punya row DB → user dibuat tanpa konsumsi (fallback).
+4. Bila pembuatan user/update gagal, transaksi rollback sehingga kode tidak “terbakar”.
+
+User baru: `isAdmin = false`, `balance = 0`, `inviteCode` diisi kode yang dipakai (atau `ADMIN_CREATED` bila dibuat langsung oleh admin). Setelah dibuat langsung diberi session dan diarahkan ke `/`.
 
 ## 8. Routes & Pages
 
@@ -171,6 +207,7 @@ User baru: `isAdmin = false`, `balance = 0`, `inviteCode` diisi kode yang dipaka
 |---|---|---|
 | `/` | PPR (shell statis + konten dinamis) | user login; belum login → `/login` |
 | `/admin` | PPR | admin; belum login → `/login`, bukan admin → `/` |
+| `/admin/invites` | PPR | admin; belum login → `/login`, bukan admin → `/` |
 | `/login` | Static | publik (tetap tampil walau sudah login) |
 | `/register` | Static | publik |
 
@@ -199,10 +236,24 @@ Dark emerald (bukan light/slate): background `#050807` dengan glow emerald radia
 ### `/admin` Admin Console
 
 - Proteksi server-side via `requireAdmin()`.
-- Metrik: **jumlah tester** dan **total float** (jumlah saldo semua akun).
+- Tautan **← Dashboard** ke `/`.
+- Metrik: **jumlah tester**, **total float** (jumlah saldo semua akun), dan **jumlah transaksi** (`Transaction` count via ORM aggregate).
+- Kartu tautan **Invite codes** menuju `/admin/invites` dengan jumlah kode aktif.
+- Form **Create tester account**: nama, email, password sementara (min. 8), checkbox admin. Akun dibuat dengan saldo $0.00 dan langsung bisa login.
 - Tabel akun: nama (+ badge `Admin`), email, tanggal join, saldo rata kanan.
 - Form adjustment: dropdown user, toggle Credit/Debit, nominal, alasan (wajib), feedback sukses/error, `router.refresh()` setelah sukses.
-- Belum ada tautan eksplisit "kembali ke dashboard" (gunakan URL `/` atau tombol browser).
+
+### `/admin/invites` Invite Management
+
+- Proteksi server-side via `requireAdmin()`; tautan kembali ke `/admin`.
+- Ringkasan **Active / Used / Expired** dari 100 kode terbaru.
+- Form **New invite code**:
+  - kode manual opsional (A–Z, 0–9, tanda hubung; 3–32 karakter) atau tombol **Generate** (`USD-XXXX-XXXX`),
+  - durasi 1 / 6 / 12 / 24 jam (default 24, maksimum 24),
+  - catatan opsional (maks 80 karakter).
+  - Setelah sukses, kode ditampilkan besar dengan tombol **Copy** dan waktu kedaluwarsa.
+- Daftar kode: status (`Active`/`Used`/`Expired`), waktu kedaluwarsa atau pemakai, catatan, pembuat, dan waktu dibuat.
+- Master code dari `INVITE_CODE` tidak pernah ditampilkan di UI.
 
 ## 9. API Endpoints (aktual)
 
@@ -212,11 +263,13 @@ Semua endpoint memakai JSON dan mengembalikan `{ error: string }` saat gagal.
 |---|---|---|---|
 | `POST /api/auth/login` | `{ email, password }` | `200 { ok, redirectTo }` | 400 kosong, 401 email/password salah |
 | `POST /api/auth/quick-login` | `{ demo: "alex"\|"admin" }` | `200 { ok, redirectTo:"/" }` | 400 demo invalid, 404 akun demo belum di-seed |
-| `POST /api/auth/register` | `{ name, email, password, inviteCode }` | `201 { ok, redirectTo:"/" }` | 400, 403 invite, 409 duplikat, 500 |
+| `POST /api/auth/register` | `{ name, email, password, inviteCode }` | `201 { ok, redirectTo:"/" }` | 400, 403 invite invalid/used/expired, 409 duplikat, 500 |
 | `POST /api/auth/logout` | — | `303 → /login` (cookie dihapus) | — |
 | `POST /api/topup` | `{ amount }` | `200 { ok, balance }` | 401, 400 di luar $1–$10.000, 500 |
 | `POST /api/transfer` | `{ email, amount, note? }` | `200 { ok, balance }` | 401, 400 email/nominal/self, 404 penerima, 422 saldo kurang, 500 |
 | `POST /api/admin/adjust` | `{ userId, direction: "credit"\|"debit", amount, note }` | `200 { ok, balance }` | 401, 403, 400 payload/nominal/alasan, 404 user, 422 saldo jadi negatif, 500 |
+| `POST /api/admin/users` | `{ name, email, password, isAdmin? }` | `201 { ok, user }` | 400, 401, 403, 409 duplikat, 500 |
+| `POST /api/admin/invites` | `{ code?, durationHours?, note? }` | `201 { ok, invite: { code, expiresAt, durationHours } }` | 400 durasi/kode, 401, 403, 409 duplikat/reserved, 500 |
 
 Contoh respons sukses: `{ "ok": true, "balance": "290.00" }`.
 `balance` pada respons adalah saldo user yang dimutasi (untuk transfer: saldo pengirim; untuk admin adjust: saldo target).
@@ -249,10 +302,29 @@ Contoh respons sukses: `{ "ok": true, "balance": "290.00" }`.
    - debit: `senderId = target`, `receiverId = admin`
 5. Tidak ada perubahan saldo admin pada debit (debit bersifat mengurangi saldo target, dicatat dengan admin sebagai lawan transaksi).
 
+### Admin membuat user langsung (`/api/admin/users`)
+
+1. Session valid + `isAdmin` dari DB.
+2. `name` minimal 2 karakter, email valid, password minimal 8 karakter; email harus unik (409 bila sudah ada).
+3. Password di-hash bcrypt (cost 10); user dibuat dengan `balance = 0`, `isAdmin` dari body boolean, dan `inviteCode = "ADMIN_CREATED"`.
+4. Endpoint tidak membuat session baru; tester login sendiri memakai password sementara yang dibagikan admin.
+
+### Admin membuat invite code (`/api/admin/invites`)
+
+1. Session valid + `isAdmin` dari DB.
+2. `durationHours` default 24; rentang 0,5–24 jam. Di luar rentang → 400.
+3. Kode manual: normalisasi uppercase, pola `A-Z0-9-` 3–32 karakter, harus unik, dan tidak boleh sama dengan master code (`409`).
+4. Tanpa kode: generate `USD-XXXX-XXXX` dari alfabet tanpa karakter ambigu (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`), retry maksimal 6 kali bila bentrok.
+5. `expiresAt = now + durationHours`; `createdById` diisi admin pembuat.
+6. Tidak ada endpoint revoke/extend; kode hangus otomatis saat kedaluwarsa atau setelah dipakai sekali.
+
 ## 11. Data Access & Query Patterns
 
-- ORM lane: `db.orm.public.User` / `db.orm.public.Transaction` (`.where().first()`, `.create()`, `.update()`, `.include()`, `.orderBy()`, `.limit()`, `.all()`).
+- ORM lane: `db.orm.public.User` / `db.orm.public.Transaction` / `db.orm.public.InviteCode` (`.where().first()`, `.create()`, `.update()`, `.include()`, `.orderBy()`, `.limit()`, `.all()`).
 - SQL builder lane untuk row lock: `tx.sql.public.User.select('id','balance').where((f, fns) => ...).forUpdate().build()` lalu `tx.query(plan)`.
+- Row lock invite saat registrasi: `tx.sql.public.InviteCode.select('id','usedAt','expiresAt').where((f, fns) => fns.eq(f.code, code)).forUpdate().build()`.
+- Metrik total transaksi: `db.orm.public.Transaction.aggregate((a) => ({ total: a.count() }))`.
+- Daftar invite: `include('createdBy').include('usedBy')`, urut `createdAt desc`, limit 100; status (`active`/`used`/`expired`) diturunkan di lapisan data.
 - Riwayat: dua query (masuk via `receiverId`, keluar via `senderId`) masing-masing `include('sender')` / `include('receiver')`, lalu digabung, diurutkan, dipotong 25.
 - Tidak ada `db.close()` di request handler (pool hidup selama proses); `db.close()` hanya di script seed.
 
@@ -271,6 +343,8 @@ Sudah diterapkan:
 9. Otorisasi admin diperiksa di server.
 10. Error response tidak membocorkan detail internal (pesan generik 500).
 11. Cookie `httpOnly` + `sameSite=lax` + `secure` di production.
+12. Invite dikonsumsi secara atomik: lock `FOR UPDATE`, cek `usedAt`/`expiresAt` di dalam transaksi, update `usedAt` + `usedById` bersamaan dengan pembuatan user.
+13. Kode invite dibuat server-side (bukan dari client), input dinormalisasi, dan master code hanya berfungsi sebagai fallback.
 
 **Belum diterapkan (gap yang diketahui):**
 
@@ -280,8 +354,9 @@ Sudah diterapkan:
 - Quick-login demo aktif di semua environment (by design untuk closed-test, bukan untuk production publik).
 - Audit admin memakai relasi `receiverId`, bukan kolom `adminId` terpisah.
 - Debit admin mengurangi saldo target tanpa mengkredit admin (lihat §10) — konsisten dengan top-up yang juga "mencetak" saldo simulasi.
-- Belum ada total transaksi di metrik admin; belum ada avatar inisial di riwayat.
+- Invite code belum bisa dicabut/diperpanjang dari UI; tidak ada pengiriman email otomatis.
 - `/login` tidak auto-redirect bila user sudah login.
+- Belum ada avatar inisial di riwayat.
 
 ## 13. Demo Accounts & Seeder
 
@@ -300,6 +375,8 @@ Tiga transaksi awal (konsisten dengan saldo):
 3. `TOPUP` sarah $50.00 — "Top-up before the demo"
 
 Seed memakai UUID tetap, `createdAt` tersebar (7/3/2/1 hari lalu), dan satu `db.transaction` untuk semua insert. Tidak ada konfigurasi `"prisma": { "seed": ... }` di `package.json` (tidak didukung alur Prisma 8 ini); digunakan script npm.
+
+Seeder tidak membuat invite code. Kode undangan dibuat dari `/admin/invites` setelah login sebagai admin.
 
 ## 14. Scripts
 
@@ -323,7 +400,7 @@ Perintah DB satu kali: `npx prisma db init --yes` (setelah `contract emit`).
 |---|---|---|
 | `DATABASE_URL` | ya | `postgresql://usdolla:usdolla_dev_2026@localhost:5432/usdolla_mvp?schema=public` |
 | `JWT_SECRET` | ya | string acak panjang (ganti sebelum deploy) |
-| `INVITE_CODE` | ya | `VIP2026` |
+| `INVITE_CODE` | ya | `VIP2026` — master code fallback (bukan satu-satunya jalur registrasi) |
 
 Tidak ada `AUTH_SECRET`; nama variabel yang dipakai adalah `JWT_SECRET`.
 
@@ -339,17 +416,22 @@ Sudah dijalankan dan lulus:
 
 - `npx tsc --noEmit` — tanpa error.
 - `npm run lint` — bersih (generated Prisma & folder skill dikecualikan).
-- `npm run build` — sukses; route: `/` dan `/admin` PPR (◐), `/login` dan `/register` statis (○), semua API dinamis (ƒ).
+- `npm run build` — sukses; route: `/`, `/admin`, `/admin/invites` PPR (◐), `/login` dan `/register` statis (○), semua API dinamis (ƒ).
 - Smoke test API (dev server):
   - login benar 200; password salah 401.
   - quick-login alex 200; demo invalid 400.
-  - register kode salah 403, kode benar 201, email duplikat 409.
+  - register kode salah 403, kode master benar 201, email duplikat 409.
+  - invite manual (input lowercase) → 201, ternormalisasi uppercase; registrasi dengan kode itu → 201.
+  - reuse kode yang sudah dipakai → 403 “already been used”.
+  - invite hasil generate → registrasi 201; invite kedaluwarsa → 403 “expired”; kode tidak dikenal → 403 “invalid”.
+  - master code `vip2026` (lowercase) → 201 (fallback case-insensitive).
+  - admin membuat user langsung → 201; email duplikat → 409; non-admin memanggil endpoint users/invites → 403.
   - top-up `0.99` → 400, `10000.01` → 400, `10000` → 200, `0.001` → 400.
   - transfer sukses 200; saldo kurang 422; self-transfer 400; nominal `0.001` → 400.
   - admin adjust sebagai user 403; sebagai admin 200 (credit & debit).
   - logout 303 + cookie terhapus.
-- Render halaman `/` dan `/admin` dicek di dev dan production server (saldo, riwayat, tabel admin tampil benar).
-- Data uji dibersihkan; database dikembalikan ke kondisi seed awal.
+- Render halaman `/`, `/admin`, dan `/admin/invites` dicek di dev server (saldo, riwayat, metrik, tabel admin, status invite tampil benar).
+- Data uji dibersihkan; database dikembalikan ke kondisi seed awal (3 user, 0 invite).
 
 Acceptance yang belum diuji otomatis: double-submit/idempotency (belum ada mekanismenya), rate limiting, dan CSRF (belum diimplementasikan).
 
@@ -365,6 +447,8 @@ Acceptance yang belum diuji otomatis: double-submit/idempotency (belum ada mekan
 | Activity feed dari database | ✅ |
 | Admin Console | ✅ |
 | Admin balance adjustment | ✅ |
+| Admin membuat user langsung | ✅ |
+| Invite code management (single-use, maks 24 jam) | ✅ |
 | Proteksi server-side (page & API) | ✅ |
 | Tidak ada tombol utama placeholder | ✅ |
 | Build produksi | ✅ |

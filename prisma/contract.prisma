@@ -20,7 +20,26 @@ model User {
 
   sentTransactions     Transaction[] @relation("Sender")
   receivedTransactions Transaction[] @relation("Receiver")
+  createdInvites       InviteCode[]  @relation("InviteCreatedBy")
+  usedInvites          InviteCode[]  @relation("InviteUsedBy")
 
+  @@index([createdAt])
+}
+
+model InviteCode {
+  id          String    @id @onCreate(uuid(7))
+  code        String    @unique
+  note        String?
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String?
+  usedById    String?
+  createdAt   DateTime  @default(now())
+
+  createdBy User? @relation("InviteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  usedBy    User? @relation("InviteUsedBy", fields: [usedById], references: [id], onDelete: SetNull)
+
+  @@index([expiresAt])
   @@index([createdAt])
 }
 

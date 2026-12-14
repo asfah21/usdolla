@@ -279,9 +279,9 @@ export function RegisterForm() {
             id="register-invite"
             name="inviteCode"
             autoComplete="off"
-            placeholder="VIP2026"
+            placeholder="USD-AB12-CD34"
             value={inviteCode}
-            onChange={(event) => setInviteCode(event.target.value)}
+            onChange={(event) => setInviteCode(event.target.value.toUpperCase())}
             className={`${inputClass} font-mono uppercase tracking-widest`}
             required
           />
